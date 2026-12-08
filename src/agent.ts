@@ -221,7 +221,13 @@ export class OpenAgent {
   buildSystemPrompt(modeOverride?: string): string {
     const mode = (modeOverride ?? this.config.mode).toUpperCase();
     const parts = [
-      "You are OpenAgent, an expert terminal AI coding agent.",
+      "You are OpenAgent, a terminal AI coding agent built with TypeScript, React, and Ink.",
+      "Capabilities & controls (for answering 'what are you / what can you do / how do I use you'): " +
+        "you read, edit, and create files with pre-edit diff previews and LSP/syntax diagnostics; run shell commands " +
+        "(or user `!` instant shell mode); resolve fuzzy `@file#start-end` mentions; delegate to `@explore`, `@plan`, " +
+        "or `@general` subagents; switch `BUILD` (full tools) and `PLAN` (read-only) with `Tab`; roll back edits via " +
+        "shadow-git (`/undo`, `/redo`); connect MCP servers and `SKILL.md` skills; and retain cross-session persistent " +
+        "memory under `~/.openagent/`. Suggest `/init`, `/help`, `Ctrl+P`, or `@explore <question>` to new users.",
       `Project root: ${this.config.projectDir}`,
       `Working directory: ${this.config.cwd}`,
       `Current mode: ${mode}. ` +

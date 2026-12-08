@@ -1,14 +1,12 @@
 # OpenAgent
 
-Open-source, terminal-based AI coding agent built with **TypeScript + React 19 + Ink 8** (targeting **npm** via Node.js `>=22` and standalone binaries via `bun build --compile`), featuring **Hermes-Agent-style persistent memory** across sessions and projects and powered by the **Google Gemini Interactions API** (`@google/genai`) or any OpenAI-compatible endpoint (Ollama, OpenRouter, OpenAI, LM Studio).
-
-> **Note:** The original Python implementation (`src/openagent/`) remains alongside the TypeScript codebase as a reference (`pytest -q`, 34 passing).
+Open-source, terminal-based AI coding agent built with **TypeScript + React 19 + Ink 8** (for **npm / npx** via Node.js `>=22` and standalone binaries via `bun build --compile`), featuring **Hermes-Agent-style persistent memory** across sessions and projects and powered by the **Google Gemini Interactions API** (`@google/genai`) or any OpenAI-compatible endpoint (Ollama, OpenRouter, OpenAI, LM Studio).
 
 ---
 
 ## Features
 
-- **"The Scrollback Instrument" Ink TUI & Headless Modes**: Durable `<Static>` terminal scrollback with `marked` + `marked-terminal` Markdown and `cli-highlight` syntax highlighting, animated spinner (`Thinking...`, `Reading...`, `Running tests...`) with elapsed time, token count, and `Ctrl+C to stop` hint, collapsible reasoning indicator, grouped read/search steps, syntax-highlighted diffs (auto side-by-side split with center divider at `>120` columns), live todo checklist panel, 3-tier responsive bottom status bar (`< 72`, `72–120`, `> 120` cols), toast notices, WCAG AA-calibrated themes (`dark`, `light`, `nord`), `NO_COLOR=1`, `OPENAGENT_REDUCED_MOTION=1`, and ASCII console fallbacks.
+- **"Nordic Instrument" Ink TUI & Headless Modes**: Durable `<Static>` scrollback with elevated Polar Night user turn blocks (`❯`), vertical frost-slate accent rails (`▌`), compact two-column startup header (`Project`, `Model`, `Memory`, `MCP`, `Shadow-Git`), ping-pong breathing aperture `Spinner` with cosine brightness shimmer and rotating OpenAgent verbs (*Unfolding*, *Wiring*, *Calibrating*, *Indexing*, *Synthesizing*), `marked` + `marked-terminal` Markdown with `cli-highlight` syntax highlighting, side-by-side Split Diff at `>120` columns, live todo checklist panel, flush single-line responsive bottom status bar (`< 72`, `72–120`, `> 120` cols), themes (`nord` default, `dark`, `light`), `NO_COLOR=1`, `OPENAGENT_REDUCED_MOTION=1`, and ASCII console fallbacks.
 - **Persistent Cross-Session Memory (`~/.openagent/`)**:
   - `memory/USER.md` — who you are, coding style, and preferences.
   - `memory/MEMORY.md` — global facts and reusable lessons.
@@ -30,7 +28,18 @@ Open-source, terminal-based AI coding agent built with **TypeScript + React 19 +
 - **Runtime**: **Node.js `>= 22`** (or **Bun `>= 1.4`** for standalone binary compilation)
 - **Tools**: **`git`** (used for shadow-git `/undo` & `/redo` snapshots)
 
-### From Source (npm / Node.js)
+### Install via npm / npx
+
+```bash
+# Run directly with npx
+npx openagent-cli
+
+# Or install globally
+npm install -g openagent-cli
+openagent --help
+```
+
+### Local Development (from Source)
 
 ```powershell
 git clone <repo-url> OpenAgent_cli
@@ -38,13 +47,13 @@ cd OpenAgent_cli
 
 npm install
 npm run build
+npm test
 ```
 
-Run directly with Node or link globally:
+Run directly with Node or link the local `openagent` CLI globally:
 
 ```powershell
 node dist/cli.js --help
-# Or install the `openagent` bin globally from the repo:
 npm link
 ```
 
@@ -82,7 +91,7 @@ openagent --continue                           # Continue latest project session
 openagent --resume <session-id>                # Resume a saved session by ID
 openagent -m gemini-3.5-flash-lite             # Override model
 openagent --mode plan --approval suggest       # Start read-only with per-edit confirmation
-openagent --theme light                        # Start with light theme (dark, light, nord)
+openagent --theme light                        # Switch theme (nord default, dark, light)
 openagent --debug                              # Verbose step-by-step diagnostics (or OPENAGENT_DEBUG=1)
 ```
 
@@ -94,7 +103,7 @@ openagent --debug                              # Verbose step-by-step diagnostic
 provider = "gemini"                  # or "openai"
 model = "gemini-3.5-flash-lite"      # e.g. "gemini-4-hydrogen", "gemini-4-carbon", or local Ollama model
 approval = "auto-edit"               # "suggest", "auto-edit", or "full-auto"
-theme = "dark"                       # "dark", "light", or "nord"
+theme = "nord"                       # "nord" (default), "dark", or "light"
 
 [permissions]
 "bash:git status" = "allow"
@@ -233,9 +242,10 @@ src/
   mcpClient.ts     # Stdio JSON-RPC 2.0 MCP client (@modelcontextprotocol/sdk)
   hooks.ts         # Pre/post tool shell hooks
   config.ts        # Global + project TOML/env/.env config & project permission rules
-  openagent/       # Legacy Python 3.11+ implementation (kept for reference)
 scripts/
   build-bin.mjs    # Bun standalone binary compiler script (stubs unused dev/Node native hooks)
+tests/
+  *.test.ts(x)     # 9 Vitest + ink-testing-library suites (37 tests)
 ```
 
 Architecture notes and research docs live in [`docs/`](docs/):
@@ -251,18 +261,9 @@ Architecture notes and research docs live in [`docs/`](docs/):
 
 ```powershell
 npm run typecheck    # tsc --noEmit (strict + noUncheckedIndexedAccess)
-npm test             # Run all 9 Vitest suites (35 tests, incl. ink-testing-library)
+npm test             # Run all 9 Vitest suites (37 tests, incl. ink-testing-library)
 npm run build        # Bundle dist/cli.js and dist/index.js with tsup
 npm run build:bin    # Compile standalone executable dist/openagent(.exe) with Bun
-```
-
-### Legacy Python Reference
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-pytest -q            # 34 legacy Python tests
 ```
 
 ---
@@ -280,5 +281,5 @@ pytest -q            # 34 legacy Python tests
 ## Current Status & Scope
 
 - **TypeScript Build & Typecheck**: `npx tsc --noEmit` passes with zero errors; `tsup` bundles `dist/cli.js` and `dist/index.js`; `bun run scripts/build-bin.mjs` compiles standalone `dist/openagent.exe` (verified with `--help` and headless `--format json`).
-- **Test Suite (`npm test`)**: **9 Vitest test files / 35 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions, memory persistence across separate Node subprocesses, shadow-git undo/redo, Ink UI rendering/keyboard interactions/themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling. (`pytest -q` also passes 34/34 on `src/openagent/`.)
-- **Not Verified Live**: Live remote Gemini/OpenAI streaming calls and live interactive ConPTY sessions on the new TypeScript/Ink build have not been exercised against remote servers in this environment (verified via mock LLMs and `ink-testing-library`).
+- **Test Suite (`npm test`)**: **9 Vitest test files / 37 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions, memory persistence across separate Node subprocesses, shadow-git undo/redo, Ink UI Nordic Instrument rendering, keyboard interactions, themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling.
+- **Not Verified Live**: Live remote Gemini/OpenAI streaming calls and live interactive PTY sessions have not been exercised against remote servers in this environment (verified via mock LLMs and `ink-testing-library`).

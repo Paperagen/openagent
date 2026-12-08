@@ -1,6 +1,6 @@
 # OpenAgent Terminal Design System
 
-This specification defines the visual identity, semantic token architecture, component composition model, and critique-verified polish rules for **OpenAgent** (`Rich` + `prompt_toolkit` in Python today, structured for direct 1:1 portability to TypeScript + **React/Ink**).
+This specification defines the visual identity, semantic token architecture, component composition model, and critique-verified polish rules for **OpenAgent** (pure TypeScript + **React 19 / Ink 8**).
 
 ---
 
@@ -40,7 +40,7 @@ Components **never** reference raw hex values or ANSI color names directly. Ever
 
 Palette foundations come from `ui-ux-pro-max` developer-tool & accessible light/dark palettes, tuned for **>= 4.5:1 readability contrast** (including syntax highlighting on diff row backgrounds!).
 
-### Dark Theme (`dark` — Default)
+### Default Theme: `nord` (with `dark` and `light` themes also supported)
 
 | Semantic Token | Value | Role |
 |---|---|---|

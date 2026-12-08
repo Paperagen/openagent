@@ -245,4 +245,24 @@ console.log("CROSS_LAUNCH_OK");
     expect(p2.status, p2.stderr).toBe(0);
     expect(p2.stdout).toContain("CROSS_LAUNCH_OK");
   });
+
+  it("includes TypeScript + Ink self-awareness and onboarding hints in buildSystemPrompt", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "oa-self-"));
+    tempDirs.push(tmp);
+    process.env.OPENAGENT_HOME = path.join(tmp, "home");
+
+    const agent = new OpenAgent(createConfig({ projectDir: tmp, cwd: tmp }), null);
+    try {
+      const sys = agent.buildSystemPrompt();
+      expect(sys).toContain("TypeScript, React, and Ink");
+      expect(sys).not.toContain("Python");
+      expect(sys).toContain("@explore");
+      expect(sys).toContain("/init");
+      expect(sys).toContain("Ctrl+P");
+      expect(sys).toContain("/undo");
+      expect(sys).toContain("~/.openagent/");
+    } finally {
+      await agent.close(false);
+    }
+  });
 });
