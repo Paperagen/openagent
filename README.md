@@ -1,0 +1,284 @@
+# OpenAgent
+
+Open-source, terminal-based AI coding agent built with **TypeScript + React 19 + Ink 8** (targeting **npm** via Node.js `>=22` and standalone binaries via `bun build --compile`), featuring **Hermes-Agent-style persistent memory** across sessions and projects and powered by the **Google Gemini Interactions API** (`@google/genai`) or any OpenAI-compatible endpoint (Ollama, OpenRouter, OpenAI, LM Studio).
+
+> **Note:** The original Python implementation (`src/openagent/`) remains alongside the TypeScript codebase as a reference (`pytest -q`, 34 passing).
+
+---
+
+## Features
+
+- **"The Scrollback Instrument" Ink TUI & Headless Modes**: Durable `<Static>` terminal scrollback with `marked` + `marked-terminal` Markdown and `cli-highlight` syntax highlighting, animated spinner (`Thinking...`, `Reading...`, `Running tests...`) with elapsed time, token count, and `Ctrl+C to stop` hint, collapsible reasoning indicator, grouped read/search steps, syntax-highlighted diffs (auto side-by-side split with center divider at `>120` columns), live todo checklist panel, 3-tier responsive bottom status bar (`< 72`, `72–120`, `> 120` cols), toast notices, WCAG AA-calibrated themes (`dark`, `light`, `nord`), `NO_COLOR=1`, `OPENAGENT_REDUCED_MOTION=1`, and ASCII console fallbacks.
+- **Persistent Cross-Session Memory (`~/.openagent/`)**:
+  - `memory/USER.md` — who you are, coding style, and preferences.
+  - `memory/MEMORY.md` — global facts and reusable lessons.
+  - `projects/<project-hash>/MEMORY.md` — per-project stack, commands, decisions, TODOs, and **Last Session Summary**.
+  - `sessions.db` — SQLite + FTS5 (`better-sqlite3` on Node.js, `bun:sqlite` in compiled Bun binaries) searchable transcript database (`/sessions`, `session_search`).
+  - Non-blocking background persistence after replies + automatic curation every 10 turns and on clean exit (never storing secrets).
+- **Safe Editing, Approvals & Shadow-Git Undo**:
+  - `BUILD` (full tools) and `PLAN` (strictly read-only) modes, toggled anytime with `Tab` or `/mode`.
+  - Three approval levels (`suggest`, `auto-edit`, `full-auto`), per-tool/pattern `[permissions]` rules, project-root write containment, destructive-command guard, secret redaction, pre-edit diff previews inside `[y]es / [n]o / [a]lways / [p]roject always / [r]eject with feedback` (bare `Enter` will not accidentally approve), and shadow-git `/undo`, `/redo`, `/timeline`, `/fork`.
+- **Developer Tooling Built In**:
+  - Post-edit syntax/LSP diagnostics (`pyright`, `ruff`, Python/JSON checks, plus configurable `[lsp]` per-extension tools).
+  - `@file` & `@file#start-end` fuzzy file mentions, `@explore` / `@plan` / `@general` subagents, custom `[agents.<name>]`, `!` instant shell mode, `SKILL.md` skills (`/<skill-name>`), stdio JSON-RPC 2.0 MCP servers (`@modelcontextprotocol/sdk`), pre/post tool hooks, and layered `AGENTS.md` (`/init`).
+  - Strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), discriminated unions, branded `SessionId`/`ProjectHash` primitives, and Zod runtime validation at config, SQLite, MCP, and tool boundaries.
+
+---
+
+## Requirements & Installation
+
+- **Runtime**: **Node.js `>= 22`** (or **Bun `>= 1.4`** for standalone binary compilation)
+- **Tools**: **`git`** (used for shadow-git `/undo` & `/redo` snapshots)
+
+### From Source (npm / Node.js)
+
+```powershell
+git clone <repo-url> OpenAgent_cli
+cd OpenAgent_cli
+
+npm install
+npm run build
+```
+
+Run directly with Node or link globally:
+
+```powershell
+node dist/cli.js --help
+# Or install the `openagent` bin globally from the repo:
+npm link
+```
+
+### Standalone Binary (`bun build --compile`)
+
+```powershell
+npm run build:bin
+.\dist\openagent.exe --help   # macOS/Linux: ./dist/openagent --help
+```
+
+> Note: `npm run build` (`tsup`) cleans `dist/`, so run `npm run build:bin` after `npm run build` when producing both artifacts.
+
+---
+
+## Quick Start & API Key Setup
+
+1. Get a Gemini API key at **https://aistudio.google.com/apikey**.
+2. Set it in your shell (Windows PowerShell):
+   ```powershell
+   $env:GEMINI_API_KEY = "AIza..."
+   ```
+   Or macOS/Linux:
+   ```bash
+   export GEMINI_API_KEY="AIza..."
+   ```
+   Or copy `.env.example` to `.env`, or run `node dist/cli.js` interactively—the first-run setup wizard saves your provider, model (`gemini-3.5-flash-lite` default), and key into `~/.openagent/config.toml`.
+
+### Running OpenAgent
+
+```bash
+openagent                                      # Launch interactive Ink TUI
+openagent -p "Explain src/cli.tsx"             # Headless single prompt
+openagent -p "hi" --format json                # Headless NDJSON event stream
+openagent --continue                           # Continue latest project session
+openagent --resume <session-id>                # Resume a saved session by ID
+openagent -m gemini-3.5-flash-lite             # Override model
+openagent --mode plan --approval suggest       # Start read-only with per-edit confirmation
+openagent --theme light                        # Start with light theme (dark, light, nord)
+openagent --debug                              # Verbose step-by-step diagnostics (or OPENAGENT_DEBUG=1)
+```
+
+---
+
+## Configuration (`~/.openagent/config.toml` or `./.openagent/config.toml`)
+
+```toml
+provider = "gemini"                  # or "openai"
+model = "gemini-3.5-flash-lite"      # e.g. "gemini-4-hydrogen", "gemini-4-carbon", or local Ollama model
+approval = "auto-edit"               # "suggest", "auto-edit", or "full-auto"
+theme = "dark"                       # "dark", "light", or "nord"
+
+[permissions]
+"bash:git status" = "allow"
+"web_fetch" = "ask"
+
+[lsp]
+".py" = "pyright --outputjson"
+# ".ts" = "npx tsc --noEmit"
+
+[agents.reviewer]
+description = "Security & bug reviewer"
+prompt = "Focus on edge cases and safety."
+read_only = true
+
+[mcp_servers.filesystem]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
+
+[hooks]
+pre_tool = []
+post_tool = []
+```
+
+### Using Ollama, OpenRouter, or OpenAI
+
+```toml
+provider = "openai"
+model = "qwen2.5-coder:14b"
+base_url = "http://localhost:11434/v1"
+approval = "auto-edit"
+```
+
+---
+
+## All Slash Commands
+
+| Command | Description |
+|---|---|
+| `/help` | Show all commands and keyboard shortcuts |
+| `/palette` | Open interactive Command Palette (`Ctrl+P`) |
+| `/mode [build\|plan]` | Switch between `BUILD` and `PLAN` mode (or press `Tab`) |
+| `/model [name]` | Interactive model picker or switch model directly |
+| `/theme [dark\|light\|nord]` | Interactive theme picker or switch color theme immediately |
+| `/agents` | List primary (`BUILD`, `PLAN`), subagents (`explore`, `plan`, `general`), and custom agents |
+| `/permissions [allow\|ask\|deny\|reset] [rule]` | Inspect or save per-tool / pattern permission rules |
+| `/thinking` | Toggle between compact one-line and full reasoning summary display |
+| `/expand` | Print full output from the most recent collapsed tool result |
+| `/clear` | Clear conversation context and start a fresh session |
+| `/compact` | Summarize older turns now to free context budget |
+| `/timeline` | View numbered user turns and shadow-git undo snapshots |
+| `/fork [turn_n]` | Branch the conversation (up to turn `N`) into a new session |
+| `/export [file.md]` | Export current session transcript to Markdown |
+| `/memory [view\|save\|edit\|delete]` | Inspect, add, edit, or delete curated memory entries |
+| `/forget <topic>` | Remove all memory entries matching a topic |
+| `/sessions [query]` | List recent sessions or full-text search (FTS5) transcripts |
+| `/resume [id]` | Resume a session by ID or pick interactively |
+| `/undo` / `/redo` | Revert or re-apply file edit snapshots without touching `.git` |
+| `/init` | Scan repository and generate `AGENTS.md` |
+| `/skills` | List discovered `SKILL.md` skills (run via `/<skill-name> [args]`) |
+| `/mcp` | Show connected stdio MCP servers and tools |
+| `/cost` | Print concise token count and estimated cost summary |
+| `/usage` | Show detailed panel of turns, context %, input/output/thought tokens, and cost |
+| `/exit` (or `/quit`, `/q`) | Save session memory summary and quit |
+
+---
+
+## Keyboard Shortcuts & Input Tricks
+
+| Key / Prefix | Action |
+|---|---|
+| `Tab` | Toggle `BUILD` / `PLAN` mode (or apply `/` / `@` completion when menu is open) |
+| `Enter` | Submit prompt |
+| `Alt+Enter` / `Ctrl+J` | Insert newline inside the prompt box |
+| `Left` / `Right` / `Home` / `End` | Move cursor inside prompt |
+| `Ctrl+A` / `Ctrl+E` / `Ctrl+W` / `Ctrl+U` / `Ctrl+K` | Jump to line start/end, delete word, clear before/after cursor |
+| `Up` / `Down` | Navigate completion list or persistent prompt history (preserving unsent draft) |
+| `Ctrl+P` | Open searchable Command Palette |
+| `!` (on empty prompt) | Toggle instant **Shell mode** (`Esc` or `Backspace` exits; `!cmd` also works inline) |
+| `@file` / `@file#10-25` | Fuzzy autocomplete and attach file contents (or line range) |
+| `@explore` / `@plan` / `@general` | Delegate directly to an isolated subagent |
+| `Ctrl+X m` / `t` / `u` / `r` | Leader chords: model (`m`), theme (`t`), undo (`u`), redo (`r`) |
+| `Ctrl+X c` / `n` / `l` / `p` / `o` / `h` | Leader chords: compact (`c`), new (`n`), sessions (`l`), permissions (`p`), expand (`o`), help (`h`) |
+| `Ctrl+C` (once) | Stop current running task cleanly without exiting |
+| `Ctrl+C` (twice within 2s) / `Ctrl+D` | Exit OpenAgent immediately and restore terminal |
+
+---
+
+## Built-in Tools
+
+Independent read-only tools run in parallel; mutating tools, shell commands, and memory edits run sequentially with permission checks and pre-edit snapshots.
+
+- **Files & Search (parallel-safe)**: `read_file`, `list_dir`, `glob`, `grep`, `web_fetch`
+- **Edits & Execution (sequential)**: `write_file`, `edit_file`, `bash` (with timeout + output truncation)
+- **Planning & Delegation**: `todo_list` (updates live checklist panel), `task` (isolated `explore`, `plan`, `general`, or custom subagents)
+- **Memory & Recall**: `memory_save`, `memory_update`, `memory_delete`, `session_search`
+- **Extensions**: Configured stdio MCP tools (`mcp__<server>__<tool>`) and `pre_tool` / `post_tool` shell hooks
+
+---
+
+## Terminal Compatibility
+
+- **Required**: Interactive TTY (for TUI mode; use `-p` / `--format json` in pipes/CI), minimum ~56×24 grid, UTF-8 or ASCII fallback.
+- **Enhanced**: 24-bit color (`dark`, `light`, `nord`), bracketed paste (`usePaste`), Unicode box drawing (`╭─╮│╰╯`), Braille spinner.
+- **Fallbacks & Accessibility**:
+  - `NO_COLOR=1`: Disables ANSI colors and diff background fills; uses monochrome `inverse` highlights and explicit symbols (`✓`/`+`, `✗`/`x`, `[BUILD]`/`[PLAN]`).
+  - `OPENAGENT_ASCII=1` or `TERM=dumb` or `cp1252`/non-UTF-8 `LANG`: Switches to pure ASCII glyphs (`+--+`, `|/-\\`, `[x]`, `[>]`, `[ ]`).
+  - `OPENAGENT_REDUCED_MOTION=1` (or `REDUCED_MOTION=1`): Freezes spinner frame animation while keeping elapsed time updates.
+- **Limitation**: Ink does not implement custom BiDi/RTL shaping; Arabic/Hebrew display order depends on the host terminal emulator.
+
+---
+
+## Project Architecture & Docs
+
+```text
+src/
+  cli.tsx          # Commander CLI, Ink <App /> (<Static> scrollback), headless JSON/text, slash router
+  index.ts         # Public programmatic exports (OpenAgent, loadConfig)
+  types.ts         # Branded primitives (SessionId, ProjectHash), discriminated unions, Zod schemas
+  ui/              # Modular React 19 + Ink 8 UI ("The Scrollback Instrument"):
+    tokens.tsx     # ThemeContext (dark, light, nord), GlyphSet, NO_COLOR, breakpoints
+    primitives.tsx # Spinner, MarkdownView, Toast, responsive Banner
+    DiffView.tsx   # UnifiedDiff & side-by-side SplitDiff (>120 cols) with center divider
+    ToolViews.tsx  # ExploreGroup, ToolRow, TodoChecklist, ThinkingView, TurnFooter, ExpandedOutputPanel
+    Overlays.tsx   # ApprovalPrompt, windowed OptionPicker, responsive SessionsTable, KeyValuePanel
+    Composer.tsx   # PromptVariant frame, cursor editing, paste chips, / & @ completion, 3-tier StatusBar
+  agent.ts         # Tool-calling loop, subagents, compaction, async background persistence
+  llm.ts           # @google/genai Interactions API + OpenAI adapter, 30s TTFT/60s stall deadlines, retries
+  tools.ts         # 14 built-in tools, Zod arg schemas, parallel/serial dispatcher, diff previews
+  safety.ts        # BUILD/PLAN gates, approval levels, [permissions] rules, secret redaction
+  memory.ts        # USER.md, global/project MEMORY.md, 10-turn background curation
+  sessions.ts      # SQLite + FTS5 (~/.openagent/sessions.db) via better-sqlite3 / bun:sqlite
+  undo.ts          # Shadow-git snapshots (~/.openagent/snapshots/<hash>.git)
+  lsp.ts           # Post-edit syntax/LSP diagnostics (pyright, ruff, Python/JSON, custom [lsp])
+  instructions.ts  # Layered AGENTS.md loader & /init scanner
+  skills.ts        # SKILL.md discovery & /<skill-name> prompts
+  mcpClient.ts     # Stdio JSON-RPC 2.0 MCP client (@modelcontextprotocol/sdk)
+  hooks.ts         # Pre/post tool shell hooks
+  config.ts        # Global + project TOML/env/.env config & project permission rules
+  openagent/       # Legacy Python 3.11+ implementation (kept for reference)
+scripts/
+  build-bin.mjs    # Bun standalone binary compiler script (stubs unused dev/Node native hooks)
+```
+
+Architecture notes and research docs live in [`docs/`](docs/):
+- `docs/DESIGN_SYSTEM.md` — Visual identity, semantic tokens (`dark`, `light`, `nord`), composition architecture, and polish rules
+- `docs/RESEARCH.md` — Design comparison of OpenCode, Codex CLI, and Hermes Agent
+- `docs/OPENCODE_TUI_ANALYSIS.md` — Deep-dive analysis of OpenCode's CLI/TUI & ConPTY captures
+- `docs/opencode_flow.mermaid` — Sequence diagram of a full user message turn
+- `docs/OPENAGENT_TUI_UPGRADE_PLAN.md` — Prioritized TUI upgrade roadmap
+
+---
+
+## Development & Testing
+
+```powershell
+npm run typecheck    # tsc --noEmit (strict + noUncheckedIndexedAccess)
+npm test             # Run all 9 Vitest suites (35 tests, incl. ink-testing-library)
+npm run build        # Bundle dist/cli.js and dist/index.js with tsup
+npm run build:bin    # Compile standalone executable dist/openagent(.exe) with Bun
+```
+
+### Legacy Python Reference
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+pytest -q            # 34 legacy Python tests
+```
+
+---
+
+## Troubleshooting
+
+- **"API key missing"**: Set `$env:GEMINI_API_KEY` in PowerShell (or `export GEMINI_API_KEY=...`), add it to `.env`, or paste it into `~/.openagent/config.toml`.
+- **"`503 UNAVAILABLE` / model overloaded"**: Temporary demand on newer preview/v4 models; switch with `/model gemini-3.5-flash-lite` or `-m gemini-3.5-flash-lite`.
+- **"`Free Tier limit: 0`"**: Paid-only models (`gemini-4-carbon`, `gemini-4-neon`) require a Paid Tier Gemini key; use `gemini-3.5-flash-lite` on Free Tier.
+- **"`Request timed out after 30s`"**: OpenAgent aborts hung requests after 30s to first token (60s stream stall) and retries transient failures. Run `openagent --debug` (or `$env:OPENAGENT_DEBUG="1"`) to inspect request timings.
+- **No colors / garbled symbols**: Set `NO_COLOR=1` for monochrome output, or `OPENAGENT_ASCII=1` for pure ASCII borders and icons.
+
+---
+
+## Current Status & Scope
+
+- **TypeScript Build & Typecheck**: `npx tsc --noEmit` passes with zero errors; `tsup` bundles `dist/cli.js` and `dist/index.js`; `bun run scripts/build-bin.mjs` compiles standalone `dist/openagent.exe` (verified with `--help` and headless `--format json`).
+- **Test Suite (`npm test`)**: **9 Vitest test files / 35 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions, memory persistence across separate Node subprocesses, shadow-git undo/redo, Ink UI rendering/keyboard interactions/themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling. (`pytest -q` also passes 34/34 on `src/openagent/`.)
+- **Not Verified Live**: Live remote Gemini/OpenAI streaming calls and live interactive ConPTY sessions on the new TypeScript/Ink build have not been exercised against remote servers in this environment (verified via mock LLMs and `ink-testing-library`).

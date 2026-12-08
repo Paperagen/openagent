@@ -1,0 +1,82 @@
+{
+  "skills": {
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "f28c8037d990fc9231c2bf7d80bd5e2bdad246dd",
+      "computedHash": "aa961604eb0ff06cbb77a93957b8cdf3d250a9effcd76ef034f8504ef668a340",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "ink": {
+      "commit": "db0443e86d3f305a0cb64b0c600f6fe51775ee70",
+      "computedHash": "01b93fa269b04f0dfd77409c3eb613b4b1b97457ca50b389033a5ffaed635b48",
+      "skillPath": "skills/ink/SKILL.md",
+      "source": "rigerc/my-skills",
+      "sourceType": "github"
+    },
+    "ink-testing-library": {
+      "commit": "db0443e86d3f305a0cb64b0c600f6fe51775ee70",
+      "computedHash": "1b68e9450764a2a96427bb05fef515e135a72fb15fac05494c7f7f49af255a6d",
+      "skillPath": "skills/ink-testing-library/SKILL.md",
+      "source": "rigerc/my-skills",
+      "sourceType": "github"
+    },
+    "principle-boundary-discipline": {
+      "commit": "ecaecf2a4bcdf75d2e0ebfcd3a20dcdbcb2320a8",
+      "computedHash": "a71373be3a3262d674bc2072f04163be9e1c2c87771068bfd027f757266facee",
+      "skillPath": "harness/pstack/claude-code/skills/principle-boundary-discipline/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github"
+    },
+    "principle-type-system-discipline": {
+      "commit": "ecaecf2a4bcdf75d2e0ebfcd3a20dcdbcb2320a8",
+      "computedHash": "f8182ea7c103809db288517b608c868dc304dd5ccc63c0bfb5fb9f7fd9632751",
+      "skillPath": "harness/pstack/claude-code/skills/principle-type-system-discipline/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github"
+    },
+    "tui-design": {
+      "commit": "03e76c06caa83f5c1c606cf28d46b92f6e129ef0",
+      "computedHash": "c6f6cd2dc4a411950f7b85e9123f0ff0c11fddf3af48e2f07b6d7cfeb9f0b715",
+      "skillPath": "skills/tui-design/SKILL.md",
+      "source": "pageton/tui-design-skill",
+      "sourceType": "github"
+    },
+    "typescript-best-practices": {
+      "commit": "ecaecf2a4bcdf75d2e0ebfcd3a20dcdbcb2320a8",
+      "computedHash": "fb35e49d1b6a48fa42d81fff0e4e9834b8f98e0ebcf188203680f1f4265df690",
+      "skillPath": "harness/pstack/claude-code/skills/typescript-best-practices/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

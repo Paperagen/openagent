@@ -1,0 +1,39 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant Prompt as TUI Prompt (OpenTUI/Solid)
+    participant Store as TUI DataStore (SSE + Solid)
+    participant Server as OpenCode HTTP/SSE Server
+    participant Agent as Core Session Runner & LLM
+    participant Perm as PermissionPolicy & Prompt
+
+    User->>Prompt: Keypresses, @file/@agent mentions, or /slash + Enter
+    alt Local TUI slash command (e.g. /models, /themes, /undo)
+        Prompt->>Store: Clear/stash draft & run KeymapCommand handler
+        Store-->>Prompt: Open dialog or update local state
+    else Shell mode (!command) or Server command (/init, /review)
+        Prompt->>Server: POST /api/session/:id/shell or /command
+    else Normal chat prompt
+        Prompt->>Store: Optimistic admission + route.navigate("session")
+        Store->>Server: POST /api/session/:id/prompt (text, files, skills, agent, model)
+    end
+
+    Server->>Agent: SessionPrompt.prepare() -> enqueue in SessionInbox -> Agent turn loop
+    Agent-->>Server: Emit Bus events (message.updated, message.part.delta)
+    Server-->>Store: SSE /api/event stream (batches + 15s heartbeat)
+    Store-->>Prompt: reconcile() updates Solid store -> OpenTUI diffs & paints 60fps
+
+    Agent->>Agent: Model requests tool call (read, edit, bash, task, etc.)
+    Agent->>Perm: Evaluate PermissionPolicy (allow / ask / deny)
+    opt Policy == "ask"
+        Perm-->>Server: Emit permission.asked SSE event
+        Server-->>Store: Show inline PermissionPrompt (with diff preview for edits)
+        User->>Store: Select "Allow once", "Always allow", or "Reject" (+ optional reason)
+        Store->>Server: POST /api/permission/:id/reply
+        Server->>Perm: Resolve wait & optionally persist saved approval rule
+    end
+
+    Agent->>Agent: Execute tool, record git snapshot / file diff, emit tool state
+    Agent-->>Server: Final assistant part + usage/cost + turn completion
+    Server-->>Store: SSE message.part.updated & session status idle
+    Store-->>Prompt: Render assistant footer (agent, model, duration) & stop spinner
