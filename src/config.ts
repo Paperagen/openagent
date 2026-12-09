@@ -6,6 +6,13 @@ import readline from "node:readline/promises";
 import toml from "@iarna/toml";
 import { z } from "zod";
 import {
+  DEFAULT_PROVIDER_ID,
+  createProfile,
+  getProvider,
+  resolveProvider,
+} from "./providers/index.js";
+import { ApiFormatSchema, type ApiFormat, type ResolvedProviderSource } from "./providers/types.js";
+import {
   AgentModeSchema,
   ApprovalLevelSchema,
   PermissionPolicySchema,
@@ -168,6 +175,8 @@ const ConfigTomlSchema = z
     review_model: z.string().optional(),
     api_key: z.string().optional(),
     base_url: z.string().optional(),
+    active_profile: z.string().optional(),
+    api_format: ApiFormatSchema.optional(),
     mode: z.string().optional(),
     approval: z.string().optional(),
     max_iterations: z.number().int().positive().optional(),
@@ -175,6 +184,7 @@ const ConfigTomlSchema = z
     compact_threshold: z.number().min(0.1).max(1.0).optional(),
     theme: z.string().optional(),
     reasoning: z.string().optional(),
+    max_output_tokens: z.number().int().positive().optional(),
     permissions: z.record(z.string(), z.string()).optional(),
     lsp: z.record(z.string(), z.string()).optional(),
     agents: z.record(z.string(), CustomAgentConfigSchema).optional(),
@@ -207,6 +217,10 @@ export interface Config {
   apiKey: string;
   keySource: string;
   baseUrl: string;
+  profileId: string | null;
+  apiFormat: ApiFormat;
+  headers: Record<string, string>;
+  providerSource: ResolvedProviderSource;
   mode: AgentMode;
   approval: ApprovalLevel;
   maxIterations: number;
@@ -214,6 +228,7 @@ export interface Config {
   compactThreshold: number;
   theme: ThemeName;
   reasoning: string;
+  maxOutputTokens: number;
   projectDir: string;
   cwd: string;
   mcpServers: Record<string, McpServerConfig>;
@@ -233,6 +248,10 @@ export interface ConfigInit {
   apiKey?: string;
   keySource?: string;
   baseUrl?: string;
+  profileId?: string | null;
+  apiFormat?: ApiFormat;
+  headers?: Record<string, string>;
+  providerSource?: ResolvedProviderSource;
   mode?: AgentMode;
   approval?: ApprovalLevel;
   maxIterations?: number;
@@ -240,6 +259,7 @@ export interface ConfigInit {
   compactThreshold?: number;
   theme?: ThemeName;
   reasoning?: string;
+  maxOutputTokens?: number;
   projectDir?: string;
   cwd?: string;
   mcpServers?: Record<string, McpServerConfig>;
@@ -259,6 +279,10 @@ export function createConfig(init: ConfigInit = {}): Config {
     apiKey: init.apiKey ?? "",
     keySource: init.keySource ?? (init.apiKey ? "config" : "none"),
     baseUrl: init.baseUrl ?? "",
+    profileId: init.profileId ?? null,
+    apiFormat: init.apiFormat ?? "chat_completions",
+    headers: init.headers ?? {},
+    providerSource: init.providerSource ?? "default",
     mode: init.mode ?? "BUILD",
     approval: init.approval ?? "auto-edit",
     maxIterations: init.maxIterations ?? 30,
@@ -266,6 +290,7 @@ export function createConfig(init: ConfigInit = {}): Config {
     compactThreshold: init.compactThreshold ?? 0.8,
     theme: init.theme ?? "nord",
     reasoning: init.reasoning ?? "summary",
+    maxOutputTokens: init.maxOutputTokens ?? 0,
     projectDir,
     cwd,
     mcpServers: init.mcpServers ?? {},
@@ -309,11 +334,22 @@ export function loadConfig(cwd?: string): Config {
 
   const data = ConfigTomlSchema.parse(merged);
 
-  const rawProvider = (process.env.OPENAGENT_PROVIDER || data.provider || "gemini").trim().toLowerCase();
+  const envProvider = (process.env.OPENAGENT_PROVIDER ?? "").trim().toLowerCase();
+  const tomlProvider = (data.provider ?? "").trim().toLowerCase();
+  const rawProvider = envProvider || tomlProvider || DEFAULT_PROVIDER_ID;
   const providerParsed = ProviderNameSchema.safeParse(rawProvider);
-  const provider: ProviderName = providerParsed.success ? providerParsed.data : "gemini";
+  const provider: ProviderName = providerParsed.success ? providerParsed.data : DEFAULT_PROVIDER_ID;
+  const providerSource: ResolvedProviderSource = envProvider
+    ? "env"
+    : tomlProvider
+      ? "config"
+      : "default";
+  if (!providerParsed.success && rawProvider) {
+    debugLog(`Unknown provider '${rawProvider}' in config; falling back to ${DEFAULT_PROVIDER_ID}.`);
+  }
 
-  const model = process.env.OPENAGENT_MODEL || data.model || DEFAULT_GEMINI_MODEL;
+  const envModel = (process.env.OPENAGENT_MODEL ?? "").trim();
+  const model = envModel || data.model || DEFAULT_GEMINI_MODEL;
   const baseUrl = process.env.OPENAGENT_BASE_URL || data.base_url || "";
 
   const rawTheme = (process.env.OPENAGENT_THEME || data.theme || "nord").trim().toLowerCase();
@@ -330,20 +366,20 @@ export function loadConfig(cwd?: string): Config {
 
   let apiKey = data.api_key || "";
   let keySource = apiKey ? "config.toml" : "none";
-  if (provider === "gemini") {
-    if (process.env.GEMINI_API_KEY) {
-      apiKey = process.env.GEMINI_API_KEY;
-      keySource = "env:GEMINI_API_KEY";
-    } else if (process.env.GOOGLE_API_KEY) {
-      apiKey = process.env.GOOGLE_API_KEY;
-      keySource = "env:GOOGLE_API_KEY";
+  const descriptor = getProvider(provider);
+  for (const envName of descriptor?.envVars ?? []) {
+    const value = (process.env[envName] ?? "").trim();
+    if (value) {
+      apiKey = value;
+      keySource = `env:${envName}`;
+      break;
     }
-  } else {
-    if (process.env.OPENAI_API_KEY) {
-      apiKey = process.env.OPENAI_API_KEY;
-      keySource = "env:OPENAI_API_KEY";
-    } else if (process.env.OPENROUTER_API_KEY) {
-      apiKey = process.env.OPENROUTER_API_KEY;
+  }
+  // Legacy: `provider = "openai"` historically also accepted OpenRouter keys.
+  if (provider === "openai" && !keySource.startsWith("env:")) {
+    const openrouterKey = (process.env.OPENROUTER_API_KEY ?? "").trim();
+    if (openrouterKey) {
+      apiKey = openrouterKey;
       keySource = "env:OPENROUTER_API_KEY";
     }
   }
@@ -364,18 +400,16 @@ export function loadConfig(cwd?: string): Config {
     agentsCfg[k.trim().toLowerCase()] = v;
   }
 
-  debugLog(
-    `Config loaded: files=${loadedFiles.length ? loadedFiles.join(",") : "none"} provider=${provider} model=${model} ` +
-      `theme=${theme} key=${apiKey ? "found" : "missing"} (source=${keySource})`,
-  );
-
-  return createConfig({
+  const cfg = createConfig({
     provider,
     model,
     reviewModel: data.review_model ?? "",
     apiKey,
     keySource,
     baseUrl,
+    profileId: data.active_profile ?? null,
+    ...(data.api_format ? { apiFormat: data.api_format } : {}),
+    providerSource,
     mode,
     approval,
     maxIterations: data.max_iterations ?? 30,
@@ -383,6 +417,7 @@ export function loadConfig(cwd?: string): Config {
     compactThreshold: data.compact_threshold ?? 0.8,
     theme,
     reasoning: (data.reasoning || "summary").toLowerCase(),
+    ...(data.max_output_tokens ? { maxOutputTokens: data.max_output_tokens } : {}),
     projectDir: proj,
     cwd: cur,
     mcpServers: data.mcp_servers ?? {},
@@ -391,15 +426,45 @@ export function loadConfig(cwd?: string): Config {
     lsp: lspCfg,
     agents: agentsCfg,
   });
+
+  const resolved = resolveProvider(cfg, home);
+  cfg.provider = resolved.providerId;
+  cfg.profileId = resolved.profileId;
+  cfg.model = resolved.model;
+  cfg.baseUrl = resolved.baseUrl;
+  cfg.apiKey = resolved.apiKey;
+  cfg.apiFormat = resolved.apiFormat;
+  cfg.headers = resolved.customHeaders;
+  cfg.providerSource = resolved.source;
+  if (resolved.source === "profile" && resolved.profileId) {
+    cfg.keySource = `profile:${resolved.profileId}`;
+  } else if (resolved.source === "detect" && resolved.apiKey) {
+    cfg.keySource = "env:autodetect";
+  }
+
+  debugLog(
+    `Config loaded: files=${loadedFiles.length ? loadedFiles.join(",") : "none"} provider=${cfg.provider} model=${cfg.model} ` +
+      `source=${cfg.providerSource} profile=${cfg.profileId ?? "none"} theme=${theme} ` +
+      `key=${cfg.apiKey ? "found" : "missing"} (source=${cfg.keySource})`,
+  );
+
+  return cfg;
 }
 
+/**
+ * Write non-secret global defaults. Keys live in `credentials.json` and are
+ * never persisted here (PROFILE_SCHEMA.md §1); the `apiKey` parameter is kept
+ * only for signature compatibility with older callers.
+ */
 export function saveGlobalConfig(
   provider: ProviderName,
   model: string,
   apiKey = "",
   baseUrl = "",
   approval: ApprovalLevel = "auto-edit",
+  profileId = "",
 ): string {
+  void apiKey;
   const home = getHome();
   fs.mkdirSync(home, { recursive: true });
   const cfgPath = path.join(home, "config.toml");
@@ -408,8 +473,8 @@ export function saveGlobalConfig(
   if (baseUrl) {
     lines.push(`base_url = "${baseUrl}"`);
   }
-  if (apiKey) {
-    lines.push(`api_key = "${apiKey}"`);
+  if (profileId) {
+    lines.push(`active_profile = "${profileId}"`);
   }
   lines.push("");
 
@@ -420,13 +485,38 @@ export function saveGlobalConfig(
   return cfgPath;
 }
 
+function providerIdForBaseUrl(baseUrl: string): string {
+  const lower = baseUrl.toLowerCase();
+  if (lower.includes("localhost") || lower.includes("127.0.0.1")) {
+    return lower.includes("1234") || lower.includes("lmstudio") ? "lm-studio" : "ollama";
+  }
+  if (lower.includes("openrouter.ai")) return "openrouter";
+  if (lower.includes("deepseek.com")) return "deepseek";
+  if (lower.includes("groq.com")) return "groq";
+  if (lower.includes("mistral.ai")) return "mistral";
+  if (lower.includes("api.x.ai")) return "xai";
+  return "openai";
+}
+
+function applyProfileToConfig(cfg: Config, profile: ReturnType<typeof createProfile>, apiKey: string): void {
+  cfg.provider = profile.providerId;
+  cfg.profileId = profile.id;
+  cfg.model = profile.model;
+  cfg.baseUrl = profile.baseUrl;
+  cfg.apiFormat = profile.apiFormat;
+  cfg.headers = profile.customHeaders;
+  cfg.providerSource = "profile";
+  cfg.apiKey = apiKey;
+  cfg.keySource = apiKey ? `profile:${profile.id}` : "none";
+}
+
 export async function runFirstRunSetup(cfg: Config): Promise<Config> {
   const home = getHome();
   const cfgPath = path.join(home, "config.toml");
-  if (cfg.apiKey || (cfg.provider === "openai" && cfg.baseUrl)) {
+  if (cfg.apiKey || cfg.providerSource === "profile") {
     return cfg;
   }
-  if (fs.existsSync(cfgPath) && cfg.provider !== "gemini") {
+  if (fs.existsSync(cfgPath) && cfg.provider !== DEFAULT_PROVIDER_ID) {
     return cfg;
   }
 
@@ -445,15 +535,29 @@ export async function runFirstRunSetup(cfg: Config): Promise<Config> {
           "Base URL (e.g. http://localhost:11434/v1 for Ollama, or https://openrouter.ai/api/v1): ",
         )
       ).trim();
+      const providerId = providerIdForBaseUrl(baseUrl);
+      const descriptor = getProvider(providerId) ?? getProvider("openai");
+      if (!descriptor) {
+        process.stdout.write("Unknown provider. Run OpenAgent again to retry setup.\n\n");
+        return cfg;
+      }
       const model =
-        (await rl.question("Model name (e.g. qwen2.5-coder:14b or gpt-4o): ")).trim() || "gpt-4o";
-      const apiKey = (await rl.question("API key (leave blank for local Ollama): ")).trim() || "ollama";
-      saveGlobalConfig("openai", model, apiKey, baseUrl);
-      cfg.provider = "openai";
-      cfg.model = model;
-      cfg.apiKey = apiKey;
-      cfg.baseUrl = baseUrl;
-      process.stdout.write(`Saved configuration to ${cfgPath}\n\n`);
+        (await rl.question(`Model name (default ${descriptor.defaultModel}): `)).trim() ||
+        descriptor.defaultModel;
+      const apiKey = (await rl.question("API key (leave blank for local Ollama): ")).trim();
+      const profile = createProfile(
+        {
+          providerId: descriptor.id,
+          name: descriptor.label,
+          baseUrl: baseUrl || descriptor.baseUrl,
+          model,
+          apiKey,
+        },
+        home,
+      );
+      saveGlobalConfig(descriptor.id, profile.model, "", profile.baseUrl, cfg.approval, profile.id);
+      applyProfileToConfig(cfg, profile, apiKey);
+      process.stdout.write(`Saved profile '${profile.id}'. Run /provider to manage providers.\n\n`);
       return cfg;
     }
 
@@ -463,9 +567,20 @@ export async function runFirstRunSetup(cfg: Config): Promise<Config> {
     process.stdout.write("  3. Tip: You can also set GEMINI_API_KEY in your environment or .env file.\n\n");
     const apiKey = (await rl.question("Paste your GEMINI_API_KEY (or press Enter to skip for now): ")).trim();
     if (apiKey) {
-      saveGlobalConfig("gemini", cfg.model, apiKey);
-      cfg.apiKey = apiKey;
-      process.stdout.write(`Saved configuration to ${cfgPath}\n\n`);
+      const descriptor = getProvider("gemini");
+      const profile = createProfile(
+        {
+          providerId: "gemini",
+          name: descriptor?.label ?? "Google Gemini",
+          baseUrl: descriptor?.baseUrl,
+          model: cfg.model,
+          apiKey,
+        },
+        home,
+      );
+      saveGlobalConfig("gemini", profile.model, "", "", cfg.approval, profile.id);
+      applyProfileToConfig(cfg, profile, apiKey);
+      process.stdout.write(`Saved profile '${profile.id}'. Run /provider to manage providers.\n\n`);
     } else {
       process.stdout.write("Skipped API key setup. Set GEMINI_API_KEY before sending prompts.\n\n");
     }

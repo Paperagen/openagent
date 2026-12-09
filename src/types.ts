@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isKnownProvider } from "./providers/registry.js";
 
 export type SessionId = string & { readonly __brand: "SessionId" };
 export type ProjectHash = string & { readonly __brand: "ProjectHash" };
@@ -36,7 +37,15 @@ export type ApprovalLevel = z.infer<typeof ApprovalLevelSchema>;
 export const ThemeNameSchema = z.enum(["dark", "light", "nord"]);
 export type ThemeName = z.infer<typeof ThemeNameSchema>;
 
-export const ProviderNameSchema = z.enum(["gemini", "openai"]);
+/**
+ * Provider ids are registry-defined (`src/providers/registry.ts`), not a closed
+ * enum. Validation rejects unknown ids so config typos surface instead of
+ * silently falling back to Gemini.
+ */
+export const ProviderNameSchema = z
+  .string()
+  .min(1)
+  .refine(isKnownProvider, { message: "Unknown provider id" });
 export type ProviderName = z.infer<typeof ProviderNameSchema>;
 
 export const PermissionPolicySchema = z.enum(["allow", "ask", "deny"]);
@@ -89,6 +98,8 @@ export interface ChatMessage {
   readonly tool_call_id?: string;
   readonly name?: string;
   readonly raw_parts?: { readonly signatures: string[] } | null;
+  /** Provider-native chain-of-thought replayed on assistant turns (DeepSeek). */
+  readonly reasoning_content?: string;
 }
 
 export interface LLMResponse {
@@ -99,6 +110,8 @@ export interface LLMResponse {
   readonly outputTokens: number;
   readonly thoughtTokens: number;
   readonly rawParts: { readonly signatures: string[] } | null;
+  /** Assemble/echo for providers that require reasoning replay on later turns. */
+  readonly reasoningContent?: string;
 }
 
 export interface ToolSchema {

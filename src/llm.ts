@@ -1,25 +1,48 @@
 import { GoogleGenAI, type Interactions } from "@google/genai";
 import OpenAI from "openai";
-import { z } from "zod";
 import { type Config, debugLog } from "./config.js";
+import {
+  LLMInterruptedError,
+  LLMTimeoutError,
+  REQUEST_TIMEOUT_MS,
+  REQUEST_TIMEOUT_SECONDS,
+  isRetryable,
+  retryReason,
+  runWithDeadlineAndCancel,
+  sleepWithCancel,
+} from "./llmErrors.js";
+import {
+  createProvider as buildProvider,
+  type ProviderConstructors,
+} from "./providers/factory.js";
+import { listModelsForConfig } from "./providers/models.js";
+import { AnthropicProvider } from "./providers/anthropic.js";
+import { safeParseArgsObject } from "./providers/parse.js";
+import {
+  chatReasoningFields,
+  namesReasoningMismatch,
+  namesTokenFieldMismatch,
+  responsesReasoning,
+} from "./providers/reasoning.js";
+import { parseResponsesOutput, toResponsesInput, toResponsesTools } from "./providers/responses.js";
+import {
+  TransportQuirksSchema,
+  type ApiFormat,
+  type MaxTokensField,
+  type ReasoningLevel,
+  type TransportQuirks,
+} from "./providers/types.js";
 import type { ChatMessage, LLMResponse, ToolCall, ToolSchema } from "./types.js";
 
-export const REQUEST_TIMEOUT_SECONDS = 30.0;
-export const REQUEST_TIMEOUT_MS = 30_000;
-
-export class LLMTimeoutError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "TimeoutError";
-  }
-}
-
-export class LLMInterruptedError extends Error {
-  constructor(message = "Interrupted") {
-    super(message);
-    this.name = "KeyboardInterrupt";
-  }
-}
+export {
+  LLMInterruptedError,
+  LLMTimeoutError,
+  REQUEST_TIMEOUT_MS,
+  REQUEST_TIMEOUT_SECONDS,
+  formatLlmError,
+  isRetryable,
+  runWithDeadlineAndCancel,
+} from "./llmErrors.js";
 
 export type StreamCallback = (chunk: string) => void;
 export type StatusCallback = (status: string) => void;
@@ -53,97 +76,6 @@ export function estimateTokens(messages: ReadonlyArray<ChatMessage>, system = ""
   return Math.max(1, Math.floor(totalChars / 4));
 }
 
-export function isRetryable(err: unknown): boolean {
-  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
-  const fatals = [
-    "limit: 0",
-    "free tier",
-    "not_found",
-    "404",
-    "401",
-    "403",
-    "api_key_invalid",
-    "invalid_request",
-    "400",
-  ];
-  if (fatals.some((f) => msg.includes(f))) return false;
-  const retryTokens = [
-    "429",
-    "rate",
-    "quota",
-    "500",
-    "502",
-    "503",
-    "504",
-    "timeout",
-    "timed out",
-    "temporarily",
-    "connection",
-    "unavailable",
-  ];
-  return retryTokens.some((tok) => msg.includes(tok));
-}
-
-function retryReason(err: unknown): string {
-  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
-  if (msg.includes("429") || msg.includes("rate") || msg.includes("quota")) return "Rate limited";
-  if (msg.includes("503") || msg.includes("unavailable")) return "Model overloaded (503)";
-  if (err instanceof LLMTimeoutError || msg.includes("timeout") || msg.includes("timed out") || msg.includes("504")) {
-    return "Timed out";
-  }
-  return "Temporary network error";
-}
-
-export function formatLlmError(err: unknown, model = ""): string {
-  const msg = err instanceof Error ? err.message : String(err);
-  const low = msg.toLowerCase();
-  if (low.includes("missing gemini_api_key") || low.includes("api key missing")) {
-    return "API key missing. Set GEMINI_API_KEY in your environment, .env, or ~/.openagent/config.toml (get one at https://aistudio.google.com/apikey).";
-  }
-  if (
-    low.includes("api_key_invalid") ||
-    low.includes("401") ||
-    low.includes("403") ||
-    low.includes("unauthorized") ||
-    low.includes("permission_denied")
-  ) {
-    return "API key invalid or unauthorized. Check GEMINI_API_KEY / your provider key in ~/.openagent/config.toml.";
-  }
-  if (low.includes("404") || low.includes("not_found") || low.includes("model not found")) {
-    const hint = model ? " Try /model gemini-3.5-flash-lite." : "";
-    return `Model not found: '${model}'.${hint}`;
-  }
-  if (low.includes("limit: 0") || low.includes("free tier")) {
-    return `Model '${model}' requires a paid plan (Free Tier limit: 0). Switch with /model gemini-3.5-flash-lite.`;
-  }
-  if (low.includes("429") || low.includes("resource_exhausted") || low.includes("quota")) {
-    return `Rate limited or quota exceeded for '${model}'. Wait a moment or switch with /model gemini-3.5-flash-lite.`;
-  }
-  if (low.includes("503") || low.includes("unavailable")) {
-    return `Model '${model}' is currently overloaded (503 UNAVAILABLE). Try again or switch with /model gemini-3.5-flash-lite.`;
-  }
-  if (err instanceof LLMTimeoutError || low.includes("timeout") || low.includes("timed out") || low.includes("504")) {
-    return `Request timed out after ${Math.floor(REQUEST_TIMEOUT_SECONDS)}s waiting for '${model}'.`;
-  }
-  const errType = err instanceof Error ? err.name : "Error";
-  return `${errType}: ${msg}`;
-}
-
-async function sleepWithCancel(seconds: number, cancelSignal?: AbortSignal): Promise<void> {
-  if (cancelSignal?.aborted) throw new LLMInterruptedError();
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      cancelSignal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, seconds * 1000);
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      reject(new LLMInterruptedError());
-    };
-    cancelSignal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -171,104 +103,6 @@ function cleanSchemaForGemini(schema: Record<string, unknown>): Record<string, u
     out.type = "object";
   }
   return out;
-}
-
-export async function runWithDeadlineAndCancel<T>(
-  produce: (signal: AbortSignal) => AsyncIterable<T> | Promise<AsyncIterable<T> | T> | T,
-  onItem: (item: T) => boolean,
-  opts: {
-    timeoutSec?: number;
-    cancelSignal?: AbortSignal;
-    abortCb?: () => void;
-  } = {},
-): Promise<void> {
-  const timeoutSec = opts.timeoutSec ?? REQUEST_TIMEOUT_SECONDS;
-  const stallTimeoutMs = Math.max(timeoutSec * 2000, 60_000);
-  const controller = new AbortController();
-  let gotFirst = false;
-
-  const triggerAbort = (): void => {
-    if (!controller.signal.aborted) {
-      controller.abort();
-      opts.abortCb?.();
-    }
-  };
-
-  if (opts.cancelSignal?.aborted) {
-    triggerAbort();
-    throw new LLMInterruptedError();
-  }
-
-  const onExternalAbort = (): void => {
-    triggerAbort();
-  };
-  opts.cancelSignal?.addEventListener("abort", onExternalAbort, { once: true });
-
-  const nextWithDeadline = async <R>(promise: Promise<R>, deadlineMs: number, timeoutMessage: string): Promise<R> => {
-    if (opts.cancelSignal?.aborted) {
-      triggerAbort();
-      throw new LLMInterruptedError();
-    }
-    return new Promise<R>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        triggerAbort();
-        reject(new LLMTimeoutError(timeoutMessage));
-      }, deadlineMs);
-      const onCancel = (): void => {
-        clearTimeout(timer);
-        triggerAbort();
-        reject(new LLMInterruptedError());
-      };
-      opts.cancelSignal?.addEventListener("abort", onCancel, { once: true });
-      promise.then(
-        (val) => {
-          clearTimeout(timer);
-          opts.cancelSignal?.removeEventListener("abort", onCancel);
-          resolve(val);
-        },
-        (err: unknown) => {
-          clearTimeout(timer);
-          opts.cancelSignal?.removeEventListener("abort", onCancel);
-          if (opts.cancelSignal?.aborted) {
-            reject(new LLMInterruptedError());
-          } else {
-            reject(err);
-          }
-        },
-      );
-    });
-  };
-
-  try {
-    const produced = await nextWithDeadline(
-      Promise.resolve(produce(controller.signal)),
-      timeoutSec * 1000,
-      `Timed out after ${Math.floor(timeoutSec)}s waiting for first token.`,
-    );
-
-    const isAsyncIterable = (val: unknown): val is AsyncIterable<T> =>
-      typeof val === "object" && val !== null && Symbol.asyncIterator in val;
-
-    if (!isAsyncIterable(produced)) {
-      onItem(produced);
-      return;
-    }
-
-    const iterator = produced[Symbol.asyncIterator]();
-    while (true) {
-      const ms = gotFirst ? stallTimeoutMs : timeoutSec * 1000;
-      const msg = gotFirst
-        ? `Stream stalled for over ${Math.floor(stallTimeoutMs / 1000)}s.`
-        : `Timed out after ${Math.floor(timeoutSec)}s waiting for first token.`;
-      const step = await nextWithDeadline(iterator.next(), ms, msg);
-      if (step.done) break;
-      if (onItem(step.value)) {
-        gotFirst = true;
-      }
-    }
-  } finally {
-    opts.cancelSignal?.removeEventListener("abort", onExternalAbort);
-  }
 }
 
 export function messagesToInteractionSteps(messages: ReadonlyArray<ChatMessage>): Interactions.Step[] {
@@ -337,17 +171,6 @@ export function messagesToInteractionSteps(messages: ReadonlyArray<ChatMessage>)
     }
   }
   return steps.length > 0 ? steps : [{ type: "user_input", content: [{ type: "text", text: "Continue." }] }];
-}
-
-const JsonObjectSchema = z.record(z.string(), z.unknown());
-
-function safeParseArgsObject(raw: string): Record<string, unknown> {
-  try {
-    const parsed = JsonObjectSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : {};
-  } catch {
-    return {};
-  }
 }
 
 type ThoughtSummaryDelta = Extract<Interactions.StepDelta["delta"], { type: "thought_summary" }>;
@@ -635,29 +458,91 @@ export class GeminiProvider implements BaseLLM {
   }
 }
 
+export interface OpenAICompatProviderOptions {
+  readonly apiKey?: string;
+  readonly baseUrl?: string;
+  readonly timeoutSeconds?: number;
+  readonly headers?: Record<string, string>;
+  readonly apiFormat?: ApiFormat;
+  readonly maxTokensField?: MaxTokensField;
+  /** Descriptor quirks (reasoning shape, num_ctx, replay rules). */
+  readonly quirks?: TransportQuirks;
+  /** `/thinking` config, already mapped to a wire level by the factory. */
+  readonly reasoningLevel?: ReasoningLevel | null;
+  /** Maximum output tokens; when unset the request omits the field entirely. */
+  readonly maxOutputTokens?: number;
+  /** Local servers should not receive a placeholder Authorization header. */
+  readonly omitAuth?: boolean;
+  /** Test seam: inject the SDK transport. */
+  readonly fetchImpl?: typeof fetch;
+}
+
 export class OpenAICompatProvider implements BaseLLM {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly timeoutSeconds: number;
+  private readonly headers: Record<string, string>;
+  private readonly apiFormat: ApiFormat;
+  private readonly quirks: TransportQuirks;
+  private readonly reasoningLevel: ReasoningLevel | null;
+  private readonly maxOutputTokens: number;
+  private readonly omitAuth: boolean;
+  private readonly fetchImpl: typeof fetch | undefined;
+  /** Mutable so a rejected token field is remembered for the session. */
+  private maxTokensField: MaxTokensField;
+  /** Mutable so reasoning is not re-sent after a provider rejects it. */
+  private reasoningDisabled = false;
 
-  constructor(apiKey: string, baseUrl = "", timeoutSeconds = REQUEST_TIMEOUT_SECONDS) {
-    this.apiKey = apiKey || "ollama";
-    this.baseUrl = baseUrl;
-    this.timeoutSeconds = timeoutSeconds;
+  constructor(options: OpenAICompatProviderOptions = {}) {
+    this.apiKey = options.apiKey?.trim() || "ollama";
+    this.baseUrl = options.baseUrl ?? "";
+    this.timeoutSeconds = options.timeoutSeconds ?? REQUEST_TIMEOUT_SECONDS;
+    this.headers = options.headers ?? {};
+    this.apiFormat = options.apiFormat ?? "chat_completions";
+    this.quirks =
+      options.quirks ??
+      TransportQuirksSchema.parse({
+        ...(options.maxTokensField ? { maxTokensField: options.maxTokensField } : {}),
+      });
+    this.maxTokensField = options.maxTokensField ?? this.quirks.maxTokensField;
+    this.reasoningLevel = options.reasoningLevel ?? null;
+    this.maxOutputTokens = options.maxOutputTokens ?? 0;
+    this.omitAuth = options.omitAuth ?? false;
+    this.fetchImpl = options.fetchImpl;
   }
 
   private newClient(): OpenAI {
-    return new OpenAI({
+    const clientOptions: ConstructorParameters<typeof OpenAI>[0] = {
       apiKey: this.apiKey,
       ...(this.baseUrl ? { baseURL: this.baseUrl } : {}),
       timeout: Math.floor(this.timeoutSeconds * 1000),
       maxRetries: 0,
-    });
+      ...(Object.keys(this.headers).length > 0 ? { defaultHeaders: this.headers } : {}),
+      ...(this.fetchImpl ? { fetch: this.fetchImpl } : {}),
+    };
+    if (this.omitAuth) {
+      // The SDK always sends an Authorization header; strip it for keyless
+      // loopback servers (QUIRKS.md §3).
+      clientOptions.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const headers = new Headers(init?.headers);
+        headers.delete("authorization");
+        return (this.fetchImpl ?? fetch)(input, { ...init, headers });
+      };
+    }
+    return new OpenAI(clientOptions);
   }
 
   async chat(opts: ChatOptions): Promise<LLMResponse> {
     const stream = opts.stream ?? true;
-    const oaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [];
+    const format: ApiFormat = this.apiFormat === "responses_compat" ? "responses" : this.apiFormat;
+    if (format === "responses") {
+      return this.chatResponses(opts, stream);
+    }
+
+    const oaiMessages: Array<Record<string, unknown>> = [];
+    const replayReasoning =
+      this.quirks.preserveReasoningContent ||
+      this.quirks.requireReasoningContentOnAssistantMessages;
     if (opts.system) {
       oaiMessages.push({ role: "system", content: opts.system });
     }
@@ -675,6 +560,9 @@ export class OpenAICompatProvider implements BaseLLM {
                 })),
               }
             : {}),
+          // DeepSeek/Moonshot require the prior thought text on assistant
+          // turns; other providers never see the field (QUIRKS.md §5).
+          ...(replayReasoning ? { reasoning_content: m.reasoning_content ?? "" } : {}),
         });
       } else if (m.role === "tool") {
         oaiMessages.push({
@@ -700,32 +588,47 @@ export class OpenAICompatProvider implements BaseLLM {
         : undefined;
 
     let lastErr: unknown = null;
+    let tokenSwapUsed = false;
+    let reasoningFallbackUsed = false;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (opts.cancelSignal?.aborted) throw new LLMInterruptedError();
       const tReq = performance.now();
+      const tokenField = this.maxTokensField;
+      const reasoningFields =
+        this.reasoningDisabled || reasoningFallbackUsed
+          ? {}
+          : chatReasoningFields(this.quirks.reasoning.wireFormat, this.reasoningLevel);
       debugLog(
-        `Request sent -> provider=openai model=${opts.model} msgs=${oaiMessages.length} ` +
-          `tools=${opts.tools.length} stream=${String(stream)} attempt=${attempt + 1}/3`,
+        `Request sent -> provider=openai model=${opts.model} format=${this.apiFormat} ` +
+          `maxTokensField=${tokenField} reasoning=${Object.keys(reasoningFields).length > 0 ? "on" : "off"} ` +
+          `msgs=${oaiMessages.length} tools=${opts.tools.length} stream=${String(stream)} attempt=${attempt + 1}/3`,
       );
       const client = this.newClient();
 
       try {
         if (stream) {
           const textParts: string[] = [];
+          const reasoningParts: string[] = [];
           const tcBuf = new Map<number, { id: string; name: string; args: string }>();
           let inTok = 0;
           let outTok = 0;
           let firstLogged = false;
+          const body: Record<string, unknown> = {
+            model: opts.model,
+            messages: oaiMessages,
+            ...(oaiTools ? { tools: oaiTools } : {}),
+            ...(this.maxOutputTokens > 0 ? { [tokenField]: this.maxOutputTokens } : {}),
+            ...reasoningFields,
+            ...(this.quirks.numCtx
+              ? { options: { num_ctx: this.quirks.maxContextLength ?? 32768 } }
+              : {}),
+            stream: true,
+          };
 
           await runWithDeadlineAndCancel<OpenAI.Chat.Completions.ChatCompletionChunk>(
             (signal) =>
               client.chat.completions.create(
-                {
-                  model: opts.model,
-                  messages: oaiMessages,
-                  ...(oaiTools ? { tools: oaiTools } : {}),
-                  stream: true,
-                },
+                body as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
                 { signal },
               ),
             (chunk) => {
@@ -744,6 +647,12 @@ export class OpenAICompatProvider implements BaseLLM {
                 }
                 textParts.push(delta.content);
                 opts.onChunk?.(delta.content);
+                gotMeaningful = true;
+              }
+              const reasoningChunk = (delta as unknown as { reasoning_content?: unknown }).reasoning_content;
+              if (typeof reasoningChunk === "string" && reasoningChunk.length > 0) {
+                reasoningParts.push(reasoningChunk);
+                opts.onThinking?.(reasoningChunk);
                 gotMeaningful = true;
               }
               for (const tcDelta of delta.tool_calls ?? []) {
@@ -785,19 +694,26 @@ export class OpenAICompatProvider implements BaseLLM {
             outputTokens: outTok,
             thoughtTokens: 0,
             rawParts: null,
+            ...(reasoningParts.length > 0 ? { reasoningContent: reasoningParts.join("") } : {}),
           };
         }
 
         const holder: { value: OpenAI.Chat.Completions.ChatCompletion | null } = { value: null };
+        const body: Record<string, unknown> = {
+          model: opts.model,
+          messages: oaiMessages,
+          ...(oaiTools ? { tools: oaiTools } : {}),
+          ...(this.maxOutputTokens > 0 ? { [tokenField]: this.maxOutputTokens } : {}),
+          ...reasoningFields,
+          ...(this.quirks.numCtx
+            ? { options: { num_ctx: this.quirks.maxContextLength ?? 32768 } }
+            : {}),
+          stream: false,
+        };
         await runWithDeadlineAndCancel<OpenAI.Chat.Completions.ChatCompletion>(
           (signal) =>
             client.chat.completions.create(
-              {
-                model: opts.model,
-                messages: oaiMessages,
-                ...(oaiTools ? { tools: oaiTools } : {}),
-                stream: false,
-              },
+              body as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
               { signal },
             ),
           (r) => {
@@ -821,6 +737,8 @@ export class OpenAICompatProvider implements BaseLLM {
         }
         const inTok = completion?.usage?.prompt_tokens ?? 0;
         const outTok = completion?.usage?.completion_tokens ?? 0;
+        const reasoningContent = (choice as unknown as { reasoning_content?: unknown } | undefined)
+          ?.reasoning_content;
         debugLog(
           `Response received in ${((performance.now() - tReq) / 1000).toFixed(2)}s (in=${inTok}, out=${outTok}, calls=${calls.length})`,
         );
@@ -832,6 +750,9 @@ export class OpenAICompatProvider implements BaseLLM {
           outputTokens: outTok,
           thoughtTokens: 0,
           rawParts: null,
+          ...(typeof reasoningContent === "string" && reasoningContent.length > 0
+            ? { reasoningContent }
+            : {}),
         };
       } catch (err) {
         if (err instanceof LLMInterruptedError) throw err;
@@ -841,6 +762,19 @@ export class OpenAICompatProvider implements BaseLLM {
         debugLog(
           `LLM error on attempt ${attempt + 1}/3 after ${((performance.now() - tReq) / 1000).toFixed(2)}s: ${errName}: ${errMsg}`,
         );
+        if (!tokenSwapUsed && this.maxOutputTokens > 0 && namesTokenFieldMismatch(err)) {
+          tokenSwapUsed = true;
+          this.maxTokensField =
+            this.maxTokensField === "max_tokens" ? "max_completion_tokens" : "max_tokens";
+          opts.onStatus?.(`Provider rejected ${tokenField}; retrying with ${this.maxTokensField}.`);
+          continue;
+        }
+        const sentReasoning = Object.keys(reasoningFields).length > 0;
+        if (!reasoningFallbackUsed && sentReasoning && namesReasoningMismatch(err)) {
+          reasoningFallbackUsed = true;
+          opts.onStatus?.("Reasoning unsupported by this provider; continuing without it.");
+          continue;
+        }
         if (attempt < 2 && isRetryable(err)) {
           const delay = attempt === 0 ? 2 : 5;
           opts.onStatus?.(`${retryReason(err)}, retrying in ${delay}s (${attempt + 2}/3)...`);
@@ -852,46 +786,208 @@ export class OpenAICompatProvider implements BaseLLM {
     }
     throw lastErr instanceof Error ? lastErr : new Error("OpenAI-compatible request failed");
   }
+
+  /**
+   * Responses-API transport (`POST /responses`). Used for OpenAI GPT-5-class
+   * models and gateways that expose the newer wire format (QUIRKS.md §2).
+   */
+  private async chatResponses(opts: ChatOptions, stream: boolean): Promise<LLMResponse> {
+    let lastErr: unknown = null;
+    let reasoningFallbackUsed = false;
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (opts.cancelSignal?.aborted) throw new LLMInterruptedError();
+      const tReq = performance.now();
+      const reasoning =
+        this.reasoningDisabled || reasoningFallbackUsed
+          ? undefined
+          : responsesReasoning(this.reasoningLevel);
+      const body: Record<string, unknown> = {
+        model: opts.model,
+        input: toResponsesInput(opts.messages),
+        store: false,
+        ...(opts.system ? { instructions: opts.system } : {}),
+        ...(opts.tools.length > 0 ? { tools: toResponsesTools(opts.tools) } : {}),
+        ...(reasoning ? { reasoning } : {}),
+        ...(this.maxOutputTokens > 0 ? { max_output_tokens: this.maxOutputTokens } : {}),
+        stream,
+      };
+      debugLog(
+        `Request sent -> provider=openai model=${opts.model} format=responses ` +
+          `reasoning=${reasoning ? "on" : "off"} msgs=${opts.messages.length} ` +
+          `tools=${opts.tools.length} stream=${String(stream)} attempt=${attempt + 1}/3`,
+      );
+      const client = this.newClient();
+
+      try {
+        if (stream) {
+          const textParts: string[] = [];
+          const reasoningParts: string[] = [];
+          const tcBuf = new Map<number, { id: string; name: string; args: string }>();
+          const holder: { value: OpenAI.Responses.Response | null } = { value: null };
+          let inTok = 0;
+          let outTok = 0;
+          let thoughtTok = 0;
+          let firstLogged = false;
+
+          await runWithDeadlineAndCancel<OpenAI.Responses.ResponseStreamEvent>(
+            (signal) =>
+              client.responses.create(
+                body as unknown as OpenAI.Responses.ResponseCreateParamsStreaming,
+                { signal },
+              ),
+            (ev) => {
+              switch (ev.type) {
+                case "response.output_text.delta": {
+                  if (!firstLogged) {
+                    firstLogged = true;
+                    debugLog(`First token received in ${((performance.now() - tReq) / 1000).toFixed(2)}s`);
+                  }
+                  textParts.push(ev.delta);
+                  opts.onChunk?.(ev.delta);
+                  return true;
+                }
+                case "response.reasoning_summary_text.delta": {
+                  reasoningParts.push(ev.delta);
+                  opts.onThinking?.(ev.delta);
+                  return true;
+                }
+                case "response.output_item.added": {
+                  if (ev.item.type === "function_call") {
+                    tcBuf.set(ev.output_index, {
+                      id: ev.item.call_id || ev.item.id || `call_${ev.output_index}`,
+                      name: ev.item.name,
+                      args: "",
+                    });
+                  }
+                  return false;
+                }
+                case "response.function_call_arguments.delta": {
+                  const entry =
+                    tcBuf.get(ev.output_index) ?? {
+                      id: `call_${ev.output_index}`,
+                      name: "",
+                      args: "",
+                    };
+                  entry.args += ev.delta;
+                  tcBuf.set(ev.output_index, entry);
+                  return true;
+                }
+                case "response.completed": {
+                  holder.value = ev.response;
+                  const usage = ev.response.usage;
+                  if (usage) {
+                    inTok = usage.input_tokens;
+                    outTok = usage.output_tokens;
+                    thoughtTok = usage.output_tokens_details?.reasoning_tokens ?? 0;
+                  }
+                  return false;
+                }
+                default:
+                  return false;
+              }
+            },
+            { timeoutSec: this.timeoutSeconds, cancelSignal: opts.cancelSignal },
+          );
+
+          const parsed = holder.value ? parseResponsesOutput(holder.value) : null;
+          const calls =
+            parsed?.toolCalls ??
+            Array.from(tcBuf.entries())
+              .sort(([a], [b]) => a - b)
+              .map(([, v]) => v)
+              .filter((v) => Boolean(v.name))
+              .map((v) => ({
+                id: v.id,
+                name: v.name,
+                args: v.args.trim() ? safeParseArgsObject(v.args) : {},
+              }));
+          const text = parsed?.text || textParts.join("");
+          const thought = parsed?.reasoningText || reasoningParts.join("");
+          debugLog(
+            `Stream completed in ${((performance.now() - tReq) / 1000).toFixed(2)}s ` +
+              `(in=${inTok}, out=${outTok}, calls=${calls.length})`,
+          );
+          return {
+            text,
+            thoughtSummary: thought,
+            toolCalls: calls,
+            inputTokens: inTok,
+            outputTokens: outTok,
+            thoughtTokens: thoughtTok,
+            rawParts: null,
+            ...(thought ? { reasoningContent: thought } : {}),
+          };
+        }
+
+        const holder: { value: OpenAI.Responses.Response | null } = { value: null };
+        await runWithDeadlineAndCancel<OpenAI.Responses.Response>(
+          (signal) =>
+            client.responses.create(
+              body as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming,
+              { signal },
+            ),
+          (r) => {
+            holder.value = r;
+            return true;
+          },
+          { timeoutSec: this.timeoutSeconds, cancelSignal: opts.cancelSignal },
+        );
+
+        const response = holder.value;
+        if (!response) throw new Error("Responses API returned no body");
+        const parsed = parseResponsesOutput(response);
+        const usage = response.usage;
+        debugLog(
+          `Response received in ${((performance.now() - tReq) / 1000).toFixed(2)}s ` +
+            `(in=${usage?.input_tokens ?? 0}, out=${usage?.output_tokens ?? 0}, calls=${parsed.toolCalls.length})`,
+        );
+        return {
+          text: parsed.text,
+          thoughtSummary: parsed.reasoningText,
+          toolCalls: parsed.toolCalls,
+          inputTokens: usage?.input_tokens ?? 0,
+          outputTokens: usage?.output_tokens ?? 0,
+          thoughtTokens: usage?.output_tokens_details?.reasoning_tokens ?? 0,
+          rawParts: null,
+          ...(parsed.reasoningText ? { reasoningContent: parsed.reasoningText } : {}),
+        };
+      } catch (err) {
+        if (err instanceof LLMInterruptedError) throw err;
+        lastErr = err;
+        const errName = err instanceof Error ? err.name : "Error";
+        const errMsg = err instanceof Error ? err.message : String(err);
+        debugLog(
+          `Responses error on attempt ${attempt + 1}/3 after ${((performance.now() - tReq) / 1000).toFixed(2)}s: ${errName}: ${errMsg}`,
+        );
+        if (!reasoningFallbackUsed && reasoning && namesReasoningMismatch(err)) {
+          reasoningFallbackUsed = true;
+          opts.onStatus?.("Reasoning unsupported by this provider; continuing without it.");
+          continue;
+        }
+        if (attempt < 2 && isRetryable(err)) {
+          const delay = attempt === 0 ? 2 : 5;
+          opts.onStatus?.(`${retryReason(err)}, retrying in ${delay}s (${attempt + 2}/3)...`);
+          await sleepWithCancel(delay, opts.cancelSignal);
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error("Responses API request failed");
+  }
 }
 
 export async function listAvailableModels(cfg: Config): Promise<string[]> {
-  try {
-    if (cfg.provider === "openai") {
-      const client = new OpenAI({
-        apiKey: cfg.apiKey || "ollama",
-        ...(cfg.baseUrl ? { baseURL: cfg.baseUrl } : {}),
-        timeout: 10_000,
-      });
-      const list = await client.models.list();
-      const ids: string[] = [];
-      for await (const m of list) {
-        if (m.id) ids.push(m.id);
-      }
-      return ids.sort();
-    }
-    if (!cfg.apiKey) return [];
-    const client = new GoogleGenAI({ apiKey: cfg.apiKey, httpOptions: { timeout: 10_000 } });
-    const pager = await client.models.list();
-    const out: string[] = [];
-    for await (const m of pager) {
-      const actions = m.supportedActions ?? [];
-      if (actions.length === 0 || actions.includes("generateContent")) {
-        const name = m.name ?? "";
-        out.push(name.startsWith("models/") ? name.slice("models/".length) : name);
-      }
-    }
-    return out;
-  } catch {
-    return [];
-  }
+  return listModelsForConfig(cfg);
 }
 
+const PROVIDER_CONSTRUCTORS: ProviderConstructors = {
+  gemini: (apiKey: string) => new GeminiProvider(apiKey),
+  openAICompat: (options: OpenAICompatProviderOptions) => new OpenAICompatProvider(options),
+  anthropic: (options) => new AnthropicProvider(options),
+};
+
 export function createProvider(cfg: Config): BaseLLM {
-  if (cfg.provider === "openai") {
-    return new OpenAICompatProvider(cfg.apiKey, cfg.baseUrl);
-  }
-  if (!cfg.apiKey) {
-    throw new Error("API key missing. Set GEMINI_API_KEY in .env, your environment, or ~/.openagent/config.toml.");
-  }
-  return new GeminiProvider(cfg.apiKey);
+  return buildProvider(cfg, PROVIDER_CONSTRUCTORS);
 }

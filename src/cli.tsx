@@ -17,6 +17,7 @@ import {
 } from "./config.js";
 import { generateFallbackAgentsMd, scanRepoSummary } from "./instructions.js";
 import { createProvider, formatLlmError, listAvailableModels, LLMInterruptedError } from "./llm.js";
+import { providerMissingKeyMessage, providerNeedsKey } from "./providers/index.js";
 import { isBlockedCommand, isMutatingBash, redactSecrets, resolveProjectPath } from "./safety.js";
 import { SessionStore } from "./sessions.js";
 import type {
@@ -684,7 +685,7 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
           appendScrollback({
             kind: "text",
             id: makeId("err"),
-            text: `Error: ${formatLlmError(err, agent.config.model)}`,
+            text: `Error: ${formatLlmError(err, agent.config.model, agent.config.provider)}`,
             tone: "error",
           });
         }
@@ -1558,10 +1559,8 @@ export async function runCli(argv = process.argv): Promise<number> {
     cfg = await runFirstRunSetup(cfg);
   }
 
-  if (cfg.provider === "gemini" && !cfg.apiKey) {
-    const msg =
-      "API key missing. Set GEMINI_API_KEY in your environment, .env, or ~/.openagent/config.toml " +
-      "(get one at https://aistudio.google.com/apikey).";
+  if (providerNeedsKey(cfg.provider, cfg.baseUrl) && !cfg.apiKey) {
+    const msg = providerMissingKeyMessage(cfg.provider, cfg.baseUrl);
     if (jsonMode) {
       emitJson({ type: "error", error: "API key missing" });
     } else {
@@ -1572,9 +1571,9 @@ export async function runCli(argv = process.argv): Promise<number> {
 
   let llm = null;
   try {
-    llm = cfg.apiKey || cfg.provider === "openai" ? createProvider(cfg) : null;
+    llm = !providerNeedsKey(cfg.provider, cfg.baseUrl) || cfg.apiKey ? createProvider(cfg) : null;
   } catch (err) {
-    const errMsg = formatLlmError(err, cfg.model);
+    const errMsg = formatLlmError(err, cfg.model, cfg.provider);
     if (jsonMode) {
       emitJson({ type: "error", error: errMsg });
     } else {
@@ -1640,7 +1639,7 @@ export async function runCli(argv = process.argv): Promise<number> {
       succeeded = true;
       return 0;
     } catch (err) {
-      const errMsg = formatLlmError(err, agent.config.model);
+      const errMsg = formatLlmError(err, agent.config.model, agent.config.provider);
       if (jsonMode) emitJson({ type: "error", error: errMsg });
       else process.stderr.write(`\nError: ${errMsg}\n`);
       return 1;

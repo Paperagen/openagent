@@ -257,6 +257,12 @@ export class OpenAgent {
       model: subModel,
       apiKey: this.config.apiKey,
       baseUrl: this.config.baseUrl,
+      profileId: this.config.profileId,
+      apiFormat: this.config.apiFormat,
+      headers: { ...this.config.headers },
+      providerSource: this.config.providerSource,
+      reasoning: this.config.reasoning,
+      maxOutputTokens: this.config.maxOutputTokens,
       mode: readOnly ? "PLAN" : this.config.mode,
       approval: this.config.approval,
       maxIterations: subMaxIter,
@@ -407,6 +413,7 @@ export class OpenAgent {
           content: resp.text,
           tool_calls: resp.toolCalls,
           raw_parts: resp.rawParts,
+          ...(resp.reasoningContent ? { reasoning_content: resp.reasoningContent } : {}),
         });
         pendingRecords.push({
           role: "assistant",
