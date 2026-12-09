@@ -2,7 +2,7 @@
 
 > **Clean-room specification.** Derived from observed behavior, public provider documentation, and OpenClaude's feature surface. No OpenClaude or Claude Code source is reproduced here. Treat this as acceptance criteria, not as code to port.
 
-Status: **Phase 0–2 implemented** (see §9)
+Status: **Phase 0–3 implemented** (see §9)
 Owner: OpenAgent core
 Related: [`PROFILE_SCHEMA.md`](./PROFILE_SCHEMA.md) · [`QUIRKS.md`](./QUIRKS.md) · [`../ui/PROVIDER_WIZARD_SPEC.md`](../ui/PROVIDER_WIZARD_SPEC.md)
 
@@ -25,7 +25,7 @@ Key insight: roughly 90% of providers speak OpenAI-compatible `/v1/chat/completi
 | `openai-compatible` | `OpenAICompatProvider` (existing) | OpenAI, OpenRouter, DeepSeek, Groq, Mistral, xAI, Fireworks, Together, Z.AI, Moonshot, MiniMax, GitHub Models, OpenCode Zen, Requesty, NEAR AI, Cloudflare, Cerebras |
 | `local` | `OpenAICompatProvider` with no key | Ollama, LM Studio, vLLM |
 | `gemini-native` | `GeminiProvider` (existing) | Google Gemini |
-| `anthropic-native` | New fetch-based adapter | Anthropic (Phase 2) |
+| `anthropic-native` | New fetch-based adapter | Anthropic |
 
 `local` is a labeling distinction (no auth, reachability probe) — it does **not** need its own transport code.
 
@@ -156,7 +156,7 @@ Touch points in existing code:
 
 ---
 
-## 9. Implementation notes (Phase 0–2)
+## 9. Implementation notes (Phase 0–3)
 
 What shipped differs from the draft in a few small ways:
 
@@ -164,12 +164,15 @@ What shipped differs from the draft in a few small ways:
 2. **Base URLs may contain placeholders.** `baseUrl` is validated as non-empty because Cloudflare Workers AI needs `<ACCOUNT_ID>` substitution; descriptors are checked with a URL parse after substituting a placeholder in `tests/providers.test.ts`.
 3. **`responses` is selected by model prefix.** `selectApiFormat()` routes `responsesModelPrefixes` models to `POST /responses`; everything else uses `chat_completions`. `responses_compat` is treated as `responses` (no v1 descriptor needs it).
 4. **Anthropic native is active.** `src/providers/anthropic.ts` implements `x-api-key`, `anthropic-version`, tool-use blocks and extended thinking with signature replay.
-5. **First-run writes a profile, not a key.** `runFirstRunSetup` now creates `profiles.json` + `credentials.json`; `saveGlobalConfig` no longer persists `api_key` (it still parses it for migration).
+5. **First-run writes a profile, not a key.** The TTY wizard creates `profiles.json` + `credentials.json`; `saveGlobalConfig` no longer persists `api_key` (it still parses it for migration).
 6. **Local auth omission is real.** `OpenAICompatProvider` installs a fetch wrapper that strips `Authorization` for keyless local/loopback base URLs (QUIRKS.md §3).
+7. **`/provider` is a stateful Ink overlay** (`src/ui/ProviderWizard.tsx`): menu → preset → credential → model → confirm, plus edit, delete, and test. Only confirm writes to disk.
+8. **Discovery and test share one path.** `testConnection()` issues one `GET /models` (Anthropic: `/v1/models`) and never sends conversation content; the status bar now renders `provider · model` at standard/wide widths.
 
 Phase 2 adds reasoning shaping (per `reasoning.wireFormat`), one-shot max-token-field swap,
 one-shot reasoning fallback, Ollama `num_ctx`, `reasoning_content` replay, and
 provider-aware error copy. See `QUIRKS.md` §9 for the detail.
 
-Verified by `npm run typecheck`, `npm test` (71 tests, including
-`tests/providers.test.ts` and `tests/providerPhase2.test.ts`), and `npm run build`.
+Verified by `npm run typecheck`, `npm test` (all suites, including
+`tests/providers.test.ts`, `tests/providerPhase2.test.ts`, and
+`tests/providerWizard.test.tsx`), and `npm run build`.

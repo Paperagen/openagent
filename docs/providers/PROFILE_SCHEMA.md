@@ -2,7 +2,7 @@
 
 > **Clean-room specification.** Behavioral spec for saved provider profiles. No OpenClaude or Claude Code source is reproduced.
 
-Status: **Phase 1 implemented** (see [`PROVIDER_MATRIX.md`](./PROVIDER_MATRIX.md) §9)
+Status: **Phase 1 implemented; Phase 3 wizard integration** (see [`PROVIDER_MATRIX.md`](./PROVIDER_MATRIX.md) §9)
 Related: [`PROVIDER_MATRIX.md`](./PROVIDER_MATRIX.md) · [`QUIRKS.md`](./QUIRKS.md) · [`../ui/PROVIDER_WIZARD_SPEC.md`](../ui/PROVIDER_WIZARD_SPEC.md)
 
 ---

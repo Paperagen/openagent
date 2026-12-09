@@ -2,15 +2,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import readline from "node:readline/promises";
 import toml from "@iarna/toml";
 import { z } from "zod";
-import {
-  DEFAULT_PROVIDER_ID,
-  createProfile,
-  getProvider,
-  resolveProvider,
-} from "./providers/index.js";
+import { DEFAULT_PROVIDER_ID, getProvider, resolveProvider } from "./providers/index.js";
 import { ApiFormatSchema, type ApiFormat, type ResolvedProviderSource } from "./providers/types.js";
 import {
   AgentModeSchema,
@@ -483,109 +477,4 @@ export function saveGlobalConfig(
     fs.chmodSync(cfgPath, 0o600);
   }
   return cfgPath;
-}
-
-function providerIdForBaseUrl(baseUrl: string): string {
-  const lower = baseUrl.toLowerCase();
-  if (lower.includes("localhost") || lower.includes("127.0.0.1")) {
-    return lower.includes("1234") || lower.includes("lmstudio") ? "lm-studio" : "ollama";
-  }
-  if (lower.includes("openrouter.ai")) return "openrouter";
-  if (lower.includes("deepseek.com")) return "deepseek";
-  if (lower.includes("groq.com")) return "groq";
-  if (lower.includes("mistral.ai")) return "mistral";
-  if (lower.includes("api.x.ai")) return "xai";
-  return "openai";
-}
-
-function applyProfileToConfig(cfg: Config, profile: ReturnType<typeof createProfile>, apiKey: string): void {
-  cfg.provider = profile.providerId;
-  cfg.profileId = profile.id;
-  cfg.model = profile.model;
-  cfg.baseUrl = profile.baseUrl;
-  cfg.apiFormat = profile.apiFormat;
-  cfg.headers = profile.customHeaders;
-  cfg.providerSource = "profile";
-  cfg.apiKey = apiKey;
-  cfg.keySource = apiKey ? `profile:${profile.id}` : "none";
-}
-
-export async function runFirstRunSetup(cfg: Config): Promise<Config> {
-  const home = getHome();
-  const cfgPath = path.join(home, "config.toml");
-  if (cfg.apiKey || cfg.providerSource === "profile") {
-    return cfg;
-  }
-  if (fs.existsSync(cfgPath) && cfg.provider !== DEFAULT_PROVIDER_ID) {
-    return cfg;
-  }
-
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    process.stdout.write("\nWelcome to OpenAgent! Let's finish quick setup.\n\n");
-    process.stdout.write("Choose your AI provider:\n");
-    process.stdout.write("  1. Google Gemini (default, free tier available)\n");
-    process.stdout.write("     Get a key at: https://aistudio.google.com/apikey\n");
-    process.stdout.write("  2. OpenAI-compatible (OpenRouter, Ollama, OpenAI, LM Studio)\n");
-
-    const choice = (await rl.question("\nSelect [1/2] (default 1): ")).trim() || "1";
-    if (choice === "2") {
-      const baseUrl = (
-        await rl.question(
-          "Base URL (e.g. http://localhost:11434/v1 for Ollama, or https://openrouter.ai/api/v1): ",
-        )
-      ).trim();
-      const providerId = providerIdForBaseUrl(baseUrl);
-      const descriptor = getProvider(providerId) ?? getProvider("openai");
-      if (!descriptor) {
-        process.stdout.write("Unknown provider. Run OpenAgent again to retry setup.\n\n");
-        return cfg;
-      }
-      const model =
-        (await rl.question(`Model name (default ${descriptor.defaultModel}): `)).trim() ||
-        descriptor.defaultModel;
-      const apiKey = (await rl.question("API key (leave blank for local Ollama): ")).trim();
-      const profile = createProfile(
-        {
-          providerId: descriptor.id,
-          name: descriptor.label,
-          baseUrl: baseUrl || descriptor.baseUrl,
-          model,
-          apiKey,
-        },
-        home,
-      );
-      saveGlobalConfig(descriptor.id, profile.model, "", profile.baseUrl, cfg.approval, profile.id);
-      applyProfileToConfig(cfg, profile, apiKey);
-      process.stdout.write(`Saved profile '${profile.id}'. Run /provider to manage providers.\n\n`);
-      return cfg;
-    }
-
-    process.stdout.write("\nTo get a Gemini API key:\n");
-    process.stdout.write("  1. Visit https://aistudio.google.com/apikey\n");
-    process.stdout.write("  2. Click 'Create API key' and copy it\n");
-    process.stdout.write("  3. Tip: You can also set GEMINI_API_KEY in your environment or .env file.\n\n");
-    const apiKey = (await rl.question("Paste your GEMINI_API_KEY (or press Enter to skip for now): ")).trim();
-    if (apiKey) {
-      const descriptor = getProvider("gemini");
-      const profile = createProfile(
-        {
-          providerId: "gemini",
-          name: descriptor?.label ?? "Google Gemini",
-          baseUrl: descriptor?.baseUrl,
-          model: cfg.model,
-          apiKey,
-        },
-        home,
-      );
-      saveGlobalConfig("gemini", profile.model, "", "", cfg.approval, profile.id);
-      applyProfileToConfig(cfg, profile, apiKey);
-      process.stdout.write(`Saved profile '${profile.id}'. Run /provider to manage providers.\n\n`);
-    } else {
-      process.stdout.write("Skipped API key setup. Set GEMINI_API_KEY before sending prompts.\n\n");
-    }
-    return cfg;
-  } finally {
-    rl.close();
-  }
 }

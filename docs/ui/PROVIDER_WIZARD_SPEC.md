@@ -2,7 +2,7 @@
 
 > **Clean-room specification.** UX behavior derived from observed product patterns. No OpenClaude or Claude Code source or assets are reproduced. Wireframes are original.
 
-Status: **draft for Phase 3**
+Status: **implemented in Phase 3** (`src/ui/ProviderWizard.tsx`)
 Related: [`../providers/PROFILE_SCHEMA.md`](../providers/PROFILE_SCHEMA.md) · [`../providers/PROVIDER_MATRIX.md`](../providers/PROVIDER_MATRIX.md) · [`../DESIGN_SYSTEM.md`](../DESIGN_SYSTEM.md)
 
 ---
@@ -258,3 +258,22 @@ Color: mode badge uses `mode_build` / `mode_plan`; provider is `muted`; context 
 8. Resize to `< 72`, `72–120`, `> 120` → layout matches §5/§8.
 9. `NO_COLOR=1` + `OPENAGENT_ASCII=1` → no color codes, ASCII glyphs, readable.
 10. Corrupt `credentials.json` → one warning, wizard offers re-entry, no crash.
+
+---
+
+## 11. Implementation notes (Phase 3)
+
+- Entry points: `/provider` opens the menu; `/model` routes to the wizard when no
+  client is configured; the first TTY launch opens the preset picker.
+- `ProviderWizard` owns step state and writes only on confirm. Activation,
+  edit, delete, and test all run through `src/providers/profiles.ts`.
+- Model discovery and the connection test share `src/providers/models.ts`;
+  Anthropic uses `GET /v1/models` with `x-api-key`. Test connection performs a
+  single discovery request and never sends conversation content.
+- The confirm step doubles as the edit form: `n` name, `b` base URL, `m` model,
+  `k` key (blank keeps the saved key).
+- The status bar shows `provider · model` at standard/wide widths and model
+  only at compact width. Provider switching re-resolves config from disk and
+  swaps `agent.llm` in place.
+- Deviations: first-run with an already-detected env key continues without a
+  confirmation step; the wizard does not change a profile's provider id.

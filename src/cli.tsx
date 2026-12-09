@@ -11,7 +11,6 @@ import {
   debugLog,
   loadConfig,
   resetProjectPermissions,
-  runFirstRunSetup,
   saveProjectPermission,
   setDebug,
 } from "./config.js";
@@ -49,6 +48,7 @@ import {
   TextBoxPanel,
 } from "./ui/Overlays.js";
 import { Banner, MarkdownView, OPENAGENT_VERBS, Spinner, Toast, type ToastKind } from "./ui/primitives.js";
+import { ProviderWizard, type ProviderWizardResult } from "./ui/ProviderWizard.js";
 import { formatTok, noColorEnabled, shortArg, THEME_TOKENS, ThemeProvider, useTheme } from "./ui/tokens.js";
 import {
   ExploreGroup,
@@ -172,6 +172,10 @@ type ActiveOverlay =
       readonly options: PickerOption[];
       readonly searchable: boolean;
       readonly resolve: (id: string | null) => void;
+    }
+  | {
+      readonly kind: "provider";
+      readonly resolve: (result: ProviderWizardResult) => void;
     };
 
 const ScrollbackEntry: React.FC<{ readonly item: ScrollbackItem }> = React.memo(({ item }) => {
@@ -501,6 +505,58 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
     [],
   );
 
+  const openProviderWizard = useCallback(
+    (): Promise<ProviderWizardResult> =>
+      new Promise<ProviderWizardResult>((resolve) => {
+        setOverlay({
+          kind: "provider",
+          resolve: (result) => {
+            setOverlay(null);
+            resolve(result);
+          },
+        });
+      }),
+    [],
+  );
+
+  /** Re-resolve provider settings from disk and swap the live client. */
+  const refreshProvider = useCallback(
+    (message: string) => {
+      const fresh = loadConfig();
+      const cfg = agent.config;
+      cfg.provider = fresh.provider;
+      cfg.profileId = fresh.profileId;
+      cfg.model = fresh.model;
+      cfg.baseUrl = fresh.baseUrl;
+      cfg.apiKey = fresh.apiKey;
+      cfg.apiFormat = fresh.apiFormat;
+      cfg.headers = fresh.headers;
+      cfg.providerSource = fresh.providerSource;
+      cfg.keySource = fresh.keySource;
+      setModelName(fresh.model);
+
+      let nextLlm = null;
+      let warning = "";
+      try {
+        nextLlm =
+          !providerNeedsKey(cfg.provider, cfg.baseUrl) || cfg.apiKey ? createProvider(cfg) : null;
+        if (!nextLlm) warning = providerMissingKeyMessage(cfg.provider, cfg.baseUrl);
+      } catch (err) {
+        warning = formatLlmError(err, cfg.model, cfg.provider);
+      }
+      agent.llm = nextLlm;
+      if (message) {
+        appendScrollback({
+          kind: "toast",
+          id: makeId("provider"),
+          message: warning ? `${message} ${warning}` : message,
+          toastKind: warning ? "warning" : "success",
+        });
+      }
+    },
+    [agent, appendScrollback],
+  );
+
   const performExit = useCallback(
     async (interrupted = false) => {
       if (hadSuccessRef.current && !interrupted) {
@@ -764,7 +820,27 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
         return true;
       }
 
+      if (cmd === "/provider") {
+        const result = await openProviderWizard();
+        if (result.changed) {
+          refreshProvider(result.message);
+        } else if (result.message) {
+          appendScrollback({
+            kind: "toast",
+            id: makeId("provider"),
+            message: result.message,
+            toastKind: "warning",
+          });
+        }
+        return true;
+      }
+
       if (cmd === "/model") {
+        if (!agent.llm && !agent.config.apiKey) {
+          const result = await openProviderWizard();
+          if (result.changed) refreshProvider(result.message);
+          return true;
+        }
         if (arg) {
           agent.config.model = arg;
           setModelName(arg);
@@ -786,17 +862,17 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
         } finally {
           setIsBusy(false);
         }
-        const defaults = [
-          "gemini-3.5-flash-lite",
-          "gemini-4-hydrogen",
-          "gemini-3.8-flash",
-          "gemini-4-carbon",
-          "gemini-4-neon",
-        ];
-        const list = Array.from(new Set([agent.config.model, ...(liveModels.length > 0 ? liveModels : defaults)])).slice(
-          0,
-          20,
-        );
+        const defaults =
+          agent.config.provider === "gemini"
+            ? [
+                "gemini-3.5-flash-lite",
+                "gemini-4-hydrogen",
+                "gemini-3.8-flash",
+                "gemini-4-carbon",
+                "gemini-4-neon",
+              ]
+            : [];
+        const list = Array.from(new Set([agent.config.model, ...liveModels, ...defaults])).slice(0, 20);
         const picked = await pickOption(
           `Select Model (current: ${agent.config.model})`,
           list.map((m) => ({ id: m, label: `${m}${m === agent.config.model ? " (active)" : ""}` })),
@@ -1335,7 +1411,17 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
 
       return false;
     },
-    [agent, appendScrollback, performExit, pickOption, runAgentTurn, showThinking, themeName],
+    [
+      agent,
+      appendScrollback,
+      openProviderWizard,
+      performExit,
+      pickOption,
+      refreshProvider,
+      runAgentTurn,
+      showThinking,
+      themeName,
+    ],
   );
 
   // Active Ctrl+C listener while agent turn is busy (without an open modal)
@@ -1476,10 +1562,15 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
           />
         ) : null}
 
+        {overlay?.kind === "provider" ? (
+          <ProviderWizard isActive={true} onClose={overlay.resolve} />
+        ) : null}
+
         <Box display={isBusy || overlay ? "none" : "flex"} width="100%">
           <Composer
             mode={mode}
             model={modelName}
+            provider={agent.config.provider}
             tokensText={tokensText}
             costText={costText}
             projectName={path.basename(agent.config.projectDir)}
@@ -1505,6 +1596,44 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
     </ThemeProvider>
   );
 };
+
+const FirstRunWizardApp: React.FC<{
+  readonly theme: ThemeName;
+  readonly onDone: (result: ProviderWizardResult) => void;
+}> = ({ theme, onDone }) => {
+  const { exit } = useApp();
+  return (
+    <ThemeProvider theme={theme}>
+      <ProviderWizard
+        initialStep="preset"
+        onClose={(result) => {
+          onDone(result);
+          exit();
+        }}
+      />
+    </ThemeProvider>
+  );
+};
+
+/** First TTY launch: drop into the preset picker instead of the readline prompt. */
+async function runFirstRunWizard(cfg: Config): Promise<Config> {
+  if (cfg.apiKey || cfg.profileId) return cfg;
+  if (!providerNeedsKey(cfg.provider, cfg.baseUrl)) return cfg;
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return cfg;
+
+  let outcome: ProviderWizardResult = { changed: false, message: "" };
+  const app = render(
+    <FirstRunWizardApp
+      theme={cfg.theme}
+      onDone={(result) => {
+        outcome = result;
+      }}
+    />,
+    { exitOnCtrlC: false },
+  );
+  await app.waitUntilExit();
+  return outcome.changed ? loadConfig() : cfg;
+}
 
 export interface CliOptions {
   readonly prompt?: string;
@@ -1556,7 +1685,7 @@ export async function runCli(argv = process.argv): Promise<number> {
   const jsonMode = Boolean(opts.prompt && opts.format.toLowerCase() === "json");
 
   if (!opts.prompt && process.stdin.isTTY) {
-    cfg = await runFirstRunSetup(cfg);
+    cfg = await runFirstRunWizard(cfg);
   }
 
   if (providerNeedsKey(cfg.provider, cfg.baseUrl) && !cfg.apiKey) {

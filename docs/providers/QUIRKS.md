@@ -2,7 +2,7 @@
 
 > **Clean-room specification.** Per-provider transport deviations, written as behavior to implement. Cross-check defaults against each provider's public API docs at implementation time. No OpenClaude or Claude Code source is reproduced.
 
-Status: **Phase 2 implemented** (see §9)
+Status: **Phase 2 implemented; Phase 3 discovery/test added** (see §9)
 Related: [`PROVIDER_MATRIX.md`](./PROVIDER_MATRIX.md) · [`PROFILE_SCHEMA.md`](./PROFILE_SCHEMA.md)
 
 ---
@@ -145,6 +145,9 @@ Rules:
 ### Ollama context window
 Ollama's OpenAI shim silently truncates history unless a context size is requested. Send `options: { num_ctx: <n> }` on the **native** `/api/chat` path, or set the equivalent request field when using the shim. Default 32768; allow profile override. Do not claim a larger window than the loaded model supports.
 
+### Anthropic native auth and discovery
+Send `x-api-key` (raw scheme) plus `anthropic-version: 2023-06-01`. The official JS SDK defaults an `apiKey` to `Authorization: Bearer`, so the adapter passes `apiKey: null` and sets `x-api-key` explicitly; many Anthropic-compatible gateways reject Bearer. Discovery and the wizard connection test use `GET {baseUrl}/v1/models` with the same headers.
+
 ### Gemini thought signatures
 When talking to a Gemini-compatible endpoint through an OpenAI shim, assistant turns may carry a thought signature. Preserve it on replay; dropping it breaks multi-turn reasoning. Store it on the message's opaque metadata, never in visible text.
 
@@ -183,6 +186,7 @@ All provider-specific errors must pass through `formatLlmError` so users get exa
 - [x] Local providers never receive an auth header unless a key is set.
 - [x] Error strings match the table (§8) and include a recovery command.
 - [x] No provider-specific branching exists in `agent.ts` or `tools.ts`.
+- [x] `/provider` wizard saves profiles/keys atomically and only on confirm.
 
 ### Implementation notes (Phase 2)
 

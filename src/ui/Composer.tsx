@@ -22,6 +22,7 @@ export const COMMAND_DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ["/help", "Show all commands and keyboard shortcuts"],
   ["/mode", "Switch between BUILD and PLAN mode (or Tab)"],
   ["/model", "Pick or switch the active AI model"],
+  ["/provider", "Add, switch, edit, test, or delete model providers"],
   ["/theme", "Switch color theme (dark, light, nord)"],
   ["/agents", "List primary, built-in, and custom subagents"],
   ["/permissions", "View or edit per-tool allow/ask/deny rules"],
@@ -294,6 +295,7 @@ export interface StatusBarProps {
   readonly mode: AgentMode;
   readonly shellMode: boolean;
   readonly model: string;
+  readonly provider?: string;
   readonly tokensText: string;
   readonly costText: string;
   readonly projectName: string;
@@ -302,7 +304,7 @@ export interface StatusBarProps {
 }
 
 export const StatusBar: React.FC<StatusBarProps> = React.memo(
-  ({ mode, shellMode, model, tokensText, costText, projectName, approval, widthOverride }) => {
+  ({ mode, shellMode, model, provider = "", tokensText, costText, projectName, approval, widthOverride }) => {
     const { tokens, glyphs, noColor } = useTheme();
     const { columns } = useWindowSize();
     const cols = widthOverride ?? columns ?? 80;
@@ -314,7 +316,10 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(
     const sep = glyphs.boxVt;
     const innerCols = Math.max(20, cols - 2);
     const modelBudget = tier === "compact" ? Math.max(10, innerCols - badgeText.length - 18) : cols >= 100 ? 28 : 20;
-    const modelDisp = middleTruncate(model, modelBudget);
+    const modelDisp =
+      tier === "compact" || !provider
+        ? middleTruncate(model, modelBudget)
+        : middleTruncate(`${provider} · ${model}`, modelBudget + 8);
     const projDisp = middleTruncate(projectName, cols >= 100 ? 22 : 14);
     const hintText = cols >= 100 ? ` ${sep} Tab:mode · ^P:cmd · !:sh` : ` ${sep} Tab · ^P · !`;
 
@@ -362,6 +367,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(
 export interface ComposerProps {
   readonly mode: AgentMode;
   readonly model: string;
+  readonly provider?: string;
   readonly tokensText: string;
   readonly costText: string;
   readonly projectName: string;
@@ -381,6 +387,7 @@ export interface ComposerProps {
 export const Composer: React.FC<ComposerProps> = ({
   mode,
   model,
+  provider = "",
   tokensText,
   costText,
   projectName,
@@ -763,6 +770,7 @@ export const Composer: React.FC<ComposerProps> = ({
         mode={mode}
         shellMode={shellMode}
         model={model}
+        provider={provider}
         tokensText={tokensText}
         costText={costText}
         projectName={projectName}

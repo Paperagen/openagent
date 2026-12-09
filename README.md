@@ -7,6 +7,7 @@ Open-source, terminal-based AI coding agent built with **TypeScript + React 19 +
 ## Features
 
 - **"Nordic Instrument" Ink TUI & Headless Modes**: Durable `<Static>` scrollback with elevated Polar Night user turn blocks (`❯`), vertical frost-slate accent rails (`▌`), compact two-column startup header (`Project`, `Model`, `Memory`, `MCP`, `Shadow-Git`), ping-pong breathing aperture `Spinner` with cosine brightness shimmer and rotating OpenAgent verbs (*Unfolding*, *Wiring*, *Calibrating*, *Indexing*, *Synthesizing*), `marked` + `marked-terminal` Markdown with `cli-highlight` syntax highlighting, side-by-side Split Diff at `>120` columns, live todo checklist panel, flush single-line responsive bottom status bar (`< 72`, `72–120`, `> 120` cols), themes (`nord` default, `dark`, `light`), `NO_COLOR=1`, `OPENAGENT_REDUCED_MOTION=1`, and ASCII console fallbacks.
+- **Multi-Provider Registry & `/provider` Wizard**: descriptor-driven support for OpenAI-compatible APIs, local servers (Ollama, LM Studio), Gemini native, and Anthropic native; `/provider` adds, switches, edits, tests, and deletes profiles; keys live in `~/.openagent/credentials.json` (never `config.toml`); the model picker and status bar follow the active provider.
 - **Persistent Cross-Session Memory (`~/.openagent/`)**:
   - `memory/USER.md` — who you are, coding style, and preferences.
   - `memory/MEMORY.md` — global facts and reusable lessons.
@@ -79,7 +80,7 @@ npm run build:bin
    ```bash
    export GEMINI_API_KEY="AIza..."
    ```
-   Or copy `.env.example` to `.env`, or run `node dist/cli.js` interactively—the first-run setup wizard saves your provider, model (`gemini-3.5-flash-lite` default), and key into `~/.openagent/config.toml`.
+   Or copy `.env.example` to `.env`, or run `openagent` interactively: the first-run wizard opens a provider picker and stores non-secret settings in `~/.openagent/profiles.json`, with keys in `~/.openagent/credentials.json` (never in `config.toml`).
 
 ### Running OpenAgent
 
@@ -127,7 +128,9 @@ pre_tool = []
 post_tool = []
 ```
 
-### Using Ollama, OpenRouter, or OpenAI
+### Using Ollama, OpenRouter, or any other provider
+
+Run `/provider` to add, switch, edit, test, or delete providers. The wizard covers local servers (Ollama, LM Studio), first-party APIs (OpenAI, Anthropic, Gemini, DeepSeek, Mistral, xAI), and gateways (OpenRouter, Groq, Fireworks, Together, Z.AI, Moonshot, MiniMax, GitHub Models, OpenCode Zen, and more). You can still configure a provider by hand:
 
 ```toml
 provider = "openai"
@@ -146,6 +149,7 @@ approval = "auto-edit"
 | `/palette` | Open interactive Command Palette (`Ctrl+P`) |
 | `/mode [build\|plan]` | Switch between `BUILD` and `PLAN` mode (or press `Tab`) |
 | `/model [name]` | Interactive model picker or switch model directly |
+| `/provider` | Add, switch, edit, test, or delete model providers |
 | `/theme [dark\|light\|nord]` | Interactive theme picker or switch color theme immediately |
 | `/agents` | List primary (`BUILD`, `PLAN`), subagents (`explore`, `plan`, `general`), and custom agents |
 | `/permissions [allow\|ask\|deny\|reset] [rule]` | Inspect or save per-tool / pattern permission rules |
@@ -229,8 +233,10 @@ src/
     ToolViews.tsx  # ExploreGroup, ToolRow, TodoChecklist, ThinkingView, TurnFooter, ExpandedOutputPanel
     Overlays.tsx   # ApprovalPrompt, windowed OptionPicker, responsive SessionsTable, KeyValuePanel
     Composer.tsx   # PromptVariant frame, cursor editing, paste chips, / & @ completion, 3-tier StatusBar
+    ProviderWizard.tsx # /provider menu, presets, masked keys, discovery, test, edit/delete
+  providers/       # Descriptor-driven provider registry, profiles, credentials, quirks, transports
   agent.ts         # Tool-calling loop, subagents, compaction, async background persistence
-  llm.ts           # @google/genai Interactions API + OpenAI adapter, 30s TTFT/60s stall deadlines, retries
+  llm.ts           # Gemini native, OpenAI-compatible + Responses adapters, Anthropic native, deadlines, retries
   tools.ts         # 14 built-in tools, Zod arg schemas, parallel/serial dispatcher, diff previews
   safety.ts        # BUILD/PLAN gates, approval levels, [permissions] rules, secret redaction
   memory.ts        # USER.md, global/project MEMORY.md, 10-turn background curation
@@ -245,7 +251,7 @@ src/
 scripts/
   build-bin.mjs    # Bun standalone binary compiler script (stubs unused dev/Node native hooks)
 tests/
-  *.test.ts(x)     # 9 Vitest + ink-testing-library suites (37 tests)
+  *.test.ts(x)     # 12 Vitest + ink-testing-library suites (77 tests)
 ```
 
 Architecture notes and research docs live in [`docs/`](docs/):
@@ -270,7 +276,7 @@ npm run build:bin    # Compile standalone executable dist/openagent(.exe) with B
 
 ## Troubleshooting
 
-- **"API key missing"**: Set `$env:GEMINI_API_KEY` in PowerShell (or `export GEMINI_API_KEY=...`), add it to `.env`, or paste it into `~/.openagent/config.toml`.
+- **"API key missing"**: Run `/provider` to add a provider and key, set the provider's env var (for example `$env:GEMINI_API_KEY`), or add it to `.env`.
 - **"`503 UNAVAILABLE` / model overloaded"**: Temporary demand on newer preview/v4 models; switch with `/model gemini-3.5-flash-lite` or `-m gemini-3.5-flash-lite`.
 - **"`Free Tier limit: 0`"**: Paid-only models (`gemini-4-carbon`, `gemini-4-neon`) require a Paid Tier Gemini key; use `gemini-3.5-flash-lite` on Free Tier.
 - **"`Request timed out after 30s`"**: OpenAgent aborts hung requests after 30s to first token (60s stream stall) and retries transient failures. Run `openagent --debug` (or `$env:OPENAGENT_DEBUG="1"`) to inspect request timings.
@@ -281,5 +287,5 @@ npm run build:bin    # Compile standalone executable dist/openagent(.exe) with B
 ## Current Status & Scope
 
 - **TypeScript Build & Typecheck**: `npx tsc --noEmit` passes with zero errors; `tsup` bundles `dist/cli.js` and `dist/index.js`; `bun run scripts/build-bin.mjs` compiles standalone `dist/openagent.exe` (verified with `--help` and headless `--format json`).
-- **Test Suite (`npm test`)**: **9 Vitest test files / 37 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions, memory persistence across separate Node subprocesses, shadow-git undo/redo, Ink UI Nordic Instrument rendering, keyboard interactions, themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling.
+- **Test Suite (`npm test`)**: **12 Vitest test files / 77 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions, memory persistence across separate Node subprocesses, shadow-git undo/redo, provider registry/transports/wizard, Ink UI Nordic Instrument rendering, keyboard interactions, themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling.
 - **Not Verified Live**: Live remote Gemini/OpenAI streaming calls and live interactive PTY sessions have not been exercised against remote servers in this environment (verified via mock LLMs and `ink-testing-library`).

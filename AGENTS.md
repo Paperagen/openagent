@@ -6,7 +6,7 @@ OpenAgent is a **pure TypeScript + React 19 + Ink 8** codebase targeting Node.js
 
 ```powershell
 npm run typecheck   # npx tsc --noEmit (strict: true, noUncheckedIndexedAccess: true)
-npm test            # npx vitest run (9 test suites across tests/*.test.ts(x))
+npm test            # npx vitest run (12 test suites across tests/*.test.ts(x))
 npm run build       # tsup -> dist/cli.js and dist/index.js (cleans dist/ first)
 npm run build:bin   # bun run scripts/build-bin.mjs -> dist/openagent(.exe)
 ```
@@ -23,7 +23,8 @@ npm run build:bin   # bun run scripts/build-bin.mjs -> dist/openagent(.exe)
 - `src/memory.ts` — Hermes-style persistent memory (`USER.md`, global `MEMORY.md`, project `MEMORY.md` with Last Session Summary) & 10-turn background curation
 - `src/sessions.ts` — SQLite + FTS5 `~/.openagent/sessions.db` (`better-sqlite3` on Node, `bun:sqlite` under Bun)
 - `src/undo.ts` — Shadow-git snapshots (`~/.openagent/snapshots/<hash>.git`) for `/undo`, `/redo`, `/timeline`
-- `src/ui/` — Ink 8 TUI (**Nordic Instrument**): `tokens.tsx` (`nord` default, `dark`, `light`, `NO_COLOR`, ASCII), `primitives.tsx` (two-column `Banner`, aperture `Spinner`, `MarkdownView` with rail), `DiffView.tsx`, `ToolViews.tsx` (`UserTurnBlock`, `ExploreGroup`, `ToolRow`, `TodoChecklist`, `TurnFooter`), `Overlays.tsx`, `Composer.tsx`
+- `src/providers/` — Descriptor-driven multi-provider registry: profiles/credentials storage, env detection, quirks, OpenAI-compatible + Responses + Anthropic + Gemini transports, model discovery and connection tests
+- `src/ui/` — Ink 8 TUI (**Nordic Instrument**): `tokens.tsx` (`nord` default, `dark`, `light`, `NO_COLOR`, ASCII), `primitives.tsx` (two-column `Banner`, aperture `Spinner`, `MarkdownView` with rail), `DiffView.tsx`, `ToolViews.tsx` (`UserTurnBlock`, `ExploreGroup`, `ToolRow`, `TodoChecklist`, `TurnFooter`), `Overlays.tsx`, `Composer.tsx`, `ProviderWizard.tsx` (`/provider` CRUD + discovery + test)
 - `scripts/build-bin.mjs` — Standalone Bun binary build script (`NODE_ENV="production"` + `react-devtools-core` stub)
 
 ## Conventions
