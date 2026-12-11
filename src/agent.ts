@@ -1,8 +1,8 @@
-import { type Config, createConfig, debugLog } from "./config.js";
+import { type Config, createConfig, debugLog, memoryLimitsFromConfig } from "./config.js";
 import { loadAgentsMd } from "./instructions.js";
 import { type BaseLLM, estimateTokens, LLMInterruptedError, type StreamCallback } from "./llm.js";
 import { MCPManager } from "./mcpClient.js";
-import { MemoryStore, runMemoryReview } from "./memory.js";
+import { MemoryStore, runMemoryReview, type MemoryReviewResult } from "./memory.js";
 import { type ConfirmFn, redactSecrets } from "./safety.js";
 import { SessionStore } from "./sessions.js";
 import { type Skill, discoverSkills, renderSkillsIndex } from "./skills.js";
@@ -122,6 +122,7 @@ export interface OpenAgentOptions {
   readonly onDiff?: (filePath: string, diff: string) => void;
   readonly onTodos?: (todos: TodoItem[]) => void;
   readonly onToolEvent?: (event: ToolEvent) => void;
+  readonly onMemoryNotice?: (message: string) => void;
 }
 
 export interface RunTurnCallbacks {
@@ -143,6 +144,7 @@ export class OpenAgent {
   messages: ChatMessage[];
   sessionId: SessionId;
   readonly toolCtx: ToolContext;
+  onMemoryNotice?: (message: string) => void;
 
   private cancelController = new AbortController();
   private bgTail: Promise<void> = Promise.resolve();
@@ -154,12 +156,13 @@ export class OpenAgent {
   constructor(config: Config, llm: BaseLLM | null, opts: OpenAgentOptions = {}) {
     this.config = config;
     this.llm = llm;
-    this.memory = new MemoryStore(config.projectDir);
+    this.memory = new MemoryStore(config.projectDir, undefined, memoryLimitsFromConfig(config.memory));
     this.sessions = new SessionStore();
     this.undo = new UndoManager(config.projectDir);
     this.mcp = new MCPManager();
     this.skills = discoverSkills(config.projectDir);
     this.messages = [...(opts.resumeMessages ?? [])];
+    this.onMemoryNotice = opts.onMemoryNotice;
 
     this.sessionId =
       opts.sessionId ??
@@ -234,9 +237,10 @@ export class OpenAgent {
         (mode === "PLAN"
           ? "PLAN mode is strictly read-only: explore, analyze, and propose plans without modifying files or running mutating commands."
           : "BUILD mode: read relevant files before editing, make clean minimal changes, and verify with tests/commands when appropriate."),
-      "Memory guidance: Use `memory_save` / `memory_update` / `memory_delete` when you learn durable user preferences, " +
-        "project stack/commands, architectural decisions, or open TODOs. Never store API keys, passwords, or tokens. " +
-        "Use `session_search` when you need details from past sessions not shown in the memory snapshot.",
+      "Memory guidance: Use the `memory` tool (target `user` for preferences, `memory` for global notes, `project` for this repo) " +
+        "with batched add/patch/remove operations when you learn durable preferences, project stack/commands, architectural decisions, " +
+        "or open TODOs. The cap is checked on the final batch, so remove/shorten and add in one call. Never store API keys, passwords, " +
+        "or tokens. Use `session_search` (discovery/scroll/browse) for details from past sessions not shown in the memory snapshot.",
     ];
     if (this.memorySnapshot) parts.push(this.memorySnapshot);
     if (this.agentsMd) parts.push("=== PROJECT INSTRUCTIONS (AGENTS.md) ===\n" + this.agentsMd);
@@ -270,6 +274,7 @@ export class OpenAgent {
       cwd: this.config.cwd,
       permissions: { ...this.config.permissions },
       lsp: { ...this.config.lsp },
+      memory: { ...this.config.memory },
     });
 
     const subCtx = createToolContext({
@@ -468,30 +473,60 @@ export class OpenAgent {
       });
     }
 
-    // Periodic background memory curation every 10 turns (strictly async, never blocks prompt).
-    if (this.usage.turns % 10 === 0 && this.llm) {
+    // Periodic background memory curation (strictly async, never blocks prompt).
+    if (
+      this.llm &&
+      this.config.memory.review_enabled &&
+      this.usage.turns > 0 &&
+      this.usage.turns % this.config.memory.review_interval_turns === 0
+    ) {
       const snapshotMsgs = [...this.messages];
       const llmRef = this.llm;
       const reviewModel = this.config.effectiveReviewModel;
       const sid = this.sessionId;
       this.enqueueBg(async () => {
-        await runMemoryReview(llmRef, reviewModel, snapshotMsgs, this.memory, this.sessions, sid);
+        const result = await runMemoryReview(llmRef, reviewModel, snapshotMsgs, this.memory, this.sessions, sid, {
+          digest: reviewModel !== this.config.model,
+          maxInputTokens: this.config.memory.review_max_input_tokens,
+        });
+        this.notifyMemory(result);
       });
     }
 
     return finalText;
   }
 
+  private notifyMemory(result: MemoryReviewResult): void {
+    const mode = this.config.memory.notifications;
+    if (mode === "off" || !this.onMemoryNotice) return;
+    if (result.saved === 0 && result.staged === 0) return;
+    if (result.staged > 0) {
+      const savedPart = result.saved > 0 ? `${result.saved} applied, ` : "";
+      this.onMemoryNotice(`💾 Memory ${savedPart}${result.staged} staged — /memory pending`);
+      return;
+    }
+    if (mode === "verbose") {
+      const preview = result.previews[0] ?? `${result.saved} memory update(s)`;
+      this.onMemoryNotice(`💾 Memory ➕ ${preview}`);
+    } else {
+      this.onMemoryNotice("💾 Memory updated");
+    }
+  }
+
   async close(runFinalReview = true): Promise<void> {
     try {
       await this.flushBg(2000);
-      if (runFinalReview && this.llm && this.messages.length > 0) {
+      if (runFinalReview && this.llm && this.messages.length > 0 && this.config.memory.review_enabled) {
         const snapshot = [...this.messages];
         const llmRef = this.llm;
         const reviewModel = this.config.effectiveReviewModel;
         const sid = this.sessionId;
         this.enqueueBg(async () => {
-          await runMemoryReview(llmRef, reviewModel, snapshot, this.memory, this.sessions, sid);
+          const result = await runMemoryReview(llmRef, reviewModel, snapshot, this.memory, this.sessions, sid, {
+            digest: reviewModel !== this.config.model,
+            maxInputTokens: this.config.memory.review_max_input_tokens,
+          });
+          this.notifyMemory(result);
         });
         await this.flushBg(4000);
       }

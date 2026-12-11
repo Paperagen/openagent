@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import toml from "@iarna/toml";
 import { z } from "zod";
+import type { MemoryLimits } from "./memoryTypes.js";
 import { DEFAULT_PROVIDER_ID, getProvider, resolveProvider } from "./providers/index.js";
 import { ApiFormatSchema, type ApiFormat, type ResolvedProviderSource } from "./providers/types.js";
 import {
@@ -162,6 +163,35 @@ export const McpServerConfigSchema = z.object({
 });
 export type McpServerConfig = z.infer<typeof McpServerConfigSchema>;
 
+export const MemoryNotificationsSchema = z.enum(["off", "on", "verbose"]);
+export type MemoryNotifications = z.infer<typeof MemoryNotificationsSchema>;
+
+/**
+ * `[memory]` settings (HERMES_PARITY.md §4/§6/§10). Caps default to the values
+ * that were previously hardcoded, so existing configs keep their behavior.
+ */
+export const MemoryConfigSchema = z.object({
+  user_char_limit: z.number().int().positive().default(1_500),
+  memory_char_limit: z.number().int().positive().default(2_500),
+  project_char_limit: z.number().int().positive().default(3_000),
+  write_approval: z.boolean().default(false),
+  notifications: MemoryNotificationsSchema.default("on"),
+  review_enabled: z.boolean().default(true),
+  review_interval_turns: z.number().int().positive().default(10),
+  review_max_input_tokens: z.number().int().min(0).default(0),
+});
+export type MemoryConfig = z.infer<typeof MemoryConfigSchema>;
+
+export const DEFAULT_MEMORY_CONFIG: MemoryConfig = MemoryConfigSchema.parse({});
+
+export function memoryLimitsFromConfig(memory: MemoryConfig): MemoryLimits {
+  return {
+    user: memory.user_char_limit,
+    memory: memory.memory_char_limit,
+    project: memory.project_char_limit,
+  };
+}
+
 const ConfigTomlSchema = z
   .object({
     provider: z.string().optional(),
@@ -184,6 +214,7 @@ const ConfigTomlSchema = z
     agents: z.record(z.string(), CustomAgentConfigSchema).optional(),
     mcp_servers: z.record(z.string(), McpServerConfigSchema).optional(),
     hooks: z.record(z.string(), z.array(z.string())).optional(),
+    memory: MemoryConfigSchema.partial().optional(),
   })
   .passthrough();
 
@@ -230,6 +261,7 @@ export interface Config {
   permissions: Record<string, string>;
   lsp: Record<string, string>;
   agents: Record<string, CustomAgentConfig>;
+  memory: MemoryConfig;
   readonly home: string;
   readonly projHash: ProjectHash;
   readonly effectiveReviewModel: string;
@@ -261,6 +293,7 @@ export interface ConfigInit {
   permissions?: Record<string, string>;
   lsp?: Record<string, string>;
   agents?: Record<string, CustomAgentConfig>;
+  memory?: Partial<MemoryConfig>;
 }
 
 export function createConfig(init: ConfigInit = {}): Config {
@@ -292,6 +325,7 @@ export function createConfig(init: ConfigInit = {}): Config {
     permissions: init.permissions ?? {},
     lsp: init.lsp ?? {},
     agents: init.agents ?? {},
+    memory: { ...DEFAULT_MEMORY_CONFIG, ...(init.memory ?? {}) },
     get home(): string {
       return getHome();
     },
@@ -419,6 +453,7 @@ export function loadConfig(cwd?: string): Config {
     permissions: perms,
     lsp: lspCfg,
     agents: agentsCfg,
+    ...(data.memory ? { memory: data.memory } : {}),
   });
 
   const resolved = resolveProvider(cfg, home);
@@ -463,16 +498,55 @@ export function saveGlobalConfig(
   fs.mkdirSync(home, { recursive: true });
   const cfgPath = path.join(home, "config.toml");
 
-  const lines = [`provider = "${provider}"`, `model = "${model}"`, `approval = "${approval}"`];
-  if (baseUrl) {
-    lines.push(`base_url = "${baseUrl}"`);
+  // Preserve sections owned by other settings (notably `[memory]`).
+  let existing: Record<string, unknown> = {};
+  if (fs.existsSync(cfgPath)) {
+    try {
+      const parsed: unknown = toml.parse(fs.readFileSync(cfgPath, "utf8"));
+      if (isPlainRecord(parsed)) existing = parsed;
+    } catch {
+      existing = {};
+    }
   }
-  if (profileId) {
-    lines.push(`active_profile = "${profileId}"`);
-  }
-  lines.push("");
+  const data: Record<string, unknown> = {
+    ...existing,
+    provider,
+    model,
+    approval,
+  };
+  if (baseUrl) data.base_url = baseUrl;
+  else delete data.base_url;
+  if (profileId) data.active_profile = profileId;
+  else delete data.active_profile;
 
-  fs.writeFileSync(cfgPath, lines.join("\n"), "utf8");
+  fs.writeFileSync(cfgPath, toml.stringify(data as unknown as Parameters<typeof toml.stringify>[0]), "utf8");
+  if (process.platform !== "win32") {
+    fs.chmodSync(cfgPath, 0o600);
+  }
+  return cfgPath;
+}
+
+/** Persist one or more `[memory]` settings without touching secrets or providers. */
+export function saveMemorySettings(patch: Partial<MemoryConfig>): string {
+  const home = getHome();
+  fs.mkdirSync(home, { recursive: true });
+  const cfgPath = path.join(home, "config.toml");
+
+  let existing: Record<string, unknown> = {};
+  if (fs.existsSync(cfgPath)) {
+    try {
+      const parsed: unknown = toml.parse(fs.readFileSync(cfgPath, "utf8"));
+      if (isPlainRecord(parsed)) existing = parsed;
+    } catch {
+      existing = {};
+    }
+  }
+  const current = isPlainRecord(existing.memory) ? existing.memory : {};
+  const data: Record<string, unknown> = {
+    ...existing,
+    memory: { ...current, ...patch },
+  };
+  fs.writeFileSync(cfgPath, toml.stringify(data as unknown as Parameters<typeof toml.stringify>[0]), "utf8");
   if (process.platform !== "win32") {
     fs.chmodSync(cfgPath, 0o600);
   }

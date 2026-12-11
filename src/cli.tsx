@@ -11,6 +11,7 @@ import {
   debugLog,
   loadConfig,
   resetProjectPermissions,
+  saveMemorySettings,
   saveProjectPermission,
   setDebug,
 } from "./config.js";
@@ -482,6 +483,15 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
         args: ev.args,
         result: ev.result,
         diff: ev.diff,
+      });
+    };
+
+    agent.onMemoryNotice = (message) => {
+      appendScrollback({
+        kind: "toast",
+        id: makeId("mem-note"),
+        message,
+        toastKind: "info",
       });
     };
   }, [agent, appendScrollback, flushExploreToScrollback, flushStreamToScrollback, flushThinkingToScrollback]);
@@ -1177,19 +1187,109 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
             {
               kind: "text",
               id: makeId("mem-hint"),
-              text: "Edit: /memory save <user|global|project> <text> | /memory edit <target> <old> => <new> | /memory delete <target> <match>",
+              text:
+                "Edit: /memory save <user|memory|project> <text> | /memory edit <target> <old> => <new> | " +
+                "/memory delete <target> <match> | /memory pending | /memory approve <id|all> | " +
+                "/memory reject <id|all> | /memory approval on|off",
               tone: "muted",
             },
           );
+        } else if (sub === "pending") {
+          const items = agent.memory.listPending();
+          if (items.length === 0) {
+            appendScrollback({ kind: "text", id: makeId("mem-pend-0"), text: "No pending memory writes.", tone: "muted" });
+          } else {
+            const body = items
+              .map((item) => {
+                const marker = item.origin === "background" ? " [auto]" : "";
+                const previews = item.previews.length > 0 ? `\n  ${item.previews.join("\n  ")}` : "";
+                return `${item.id} [${item.target}]${marker} ${item.origin} ${item.createdAt}${previews}`;
+              })
+              .join("\n\n");
+            appendScrollback({
+              kind: "textbox",
+              id: makeId("mem-pend"),
+              title: `Pending memory writes (${items.length})`,
+              body,
+            });
+          }
+        } else if (sub === "approve") {
+          const targetId = (tokens[1] ?? "").trim();
+          if (!targetId) {
+            appendScrollback({
+              kind: "text",
+              id: makeId("mem-appr-u"),
+              text: "Usage: /memory approve <id|all>",
+              tone: "warning",
+            });
+          } else {
+            const results = agent.memory.approvePending(targetId);
+            const body = results.map((r) => `${r.ok ? "✔" : "✘"} ${r.id}: ${r.message}`).join("\n");
+            appendScrollback({
+              kind: "text",
+              id: makeId("mem-appr"),
+              text: body,
+              tone: results.every((r) => r.ok) ? "default" : "warning",
+            });
+          }
+        } else if (sub === "reject") {
+          const targetId = (tokens[1] ?? "").trim();
+          if (!targetId) {
+            appendScrollback({
+              kind: "text",
+              id: makeId("mem-rej-u"),
+              text: "Usage: /memory reject <id|all>",
+              tone: "warning",
+            });
+          } else {
+            const count = agent.memory.rejectPending(targetId);
+            appendScrollback({
+              kind: "toast",
+              id: makeId("mem-rej"),
+              message: count > 0 ? `Rejected ${count} pending memory write(s).` : "No matching pending memory writes.",
+              toastKind: count > 0 ? "success" : "warning",
+            });
+          }
+        } else if (sub === "approval") {
+          const value = (tokens[1] ?? "").toLowerCase();
+          if (value !== "on" && value !== "off") {
+            appendScrollback({
+              kind: "text",
+              id: makeId("mem-approval-status"),
+              text: `Write approval is ${agent.config.memory.write_approval ? "on" : "off"}. Usage: /memory approval on|off`,
+              tone: "muted",
+            });
+          } else {
+            const enabled = value === "on";
+            agent.config.memory.write_approval = enabled;
+            try {
+              saveMemorySettings({ write_approval: enabled });
+              appendScrollback({
+                kind: "toast",
+                id: makeId("mem-approval"),
+                message: `Memory write approval ${enabled ? "enabled" : "disabled"}.`,
+                toastKind: "success",
+              });
+            } catch (err) {
+              appendScrollback({
+                kind: "toast",
+                id: makeId("mem-approval-err"),
+                message: `Could not save memory approval: ${err instanceof Error ? err.message : String(err)}`,
+                toastKind: "error",
+              });
+            }
+          }
         } else if (sub === "save" && tokens.length >= 3) {
           const target = tokens[1]!;
           const text = arg.slice(arg.indexOf(target) + target.length).trim();
-          const [, msg] = agent.memory.save(target, text);
+          const [, msg] = agent.memory.save(target, text, { writeApproval: agent.config.memory.write_approval });
           appendScrollback({ kind: "text", id: makeId("mem-s"), text: msg });
         } else if (sub === "delete" && tokens.length >= 3) {
           const target = tokens[1]!;
           const matchText = arg.slice(arg.indexOf(target) + target.length).trim();
-          const [, msg] = agent.memory.delete(target, matchText);
+          const [, msg] = agent.memory.delete(target, matchText, {
+            writeApproval: agent.config.memory.write_approval,
+          });
           appendScrollback({ kind: "text", id: makeId("mem-d"), text: msg });
         } else if (sub === "edit" && tokens.length >= 3 && arg.includes("=>")) {
           const target = tokens[1]!;
@@ -1197,13 +1297,17 @@ export const OpenAgentApp: React.FC<OpenAgentAppProps> = ({
           const arrowIdx = rest.indexOf("=>");
           const oldT = rest.slice(0, arrowIdx).trim();
           const newT = rest.slice(arrowIdx + 2).trim();
-          const [, msg] = agent.memory.update(target, oldT, newT);
+          const [, msg] = agent.memory.patch(target, oldT, newT, {
+            writeApproval: agent.config.memory.write_approval,
+          });
           appendScrollback({ kind: "text", id: makeId("mem-e"), text: msg });
         } else {
           appendScrollback({
             kind: "text",
             id: makeId("mem-usage"),
-            text: "Usage: /memory [view | save <target> <text> | edit <target> <old> => <new> | delete <target> <match>]",
+            text:
+              "Usage: /memory [view | save <target> <text> | edit <target> <span> => <new> | delete <target> <match> | " +
+              "pending | approve <id|all> | reject <id|all> | approval on|off]",
             tone: "warning",
           });
         }

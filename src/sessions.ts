@@ -274,6 +274,68 @@ export class SessionStore {
     });
   }
 
+  private latestMessageId(sessionId: string): number | null {
+    const row = this.db
+      .prepare("SELECT id FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT 1")
+      .get(sessionId);
+    if (!row || typeof row !== "object" || !("id" in row)) return null;
+    const parsed = z.object({ id: z.number() }).safeParse(row);
+    return parsed.success ? parsed.data.id : null;
+  }
+
+  private parseMessages(rows: unknown[]): StoredMessage[] {
+    return rows.map((r) => {
+      const parsed = MessageRowSchema.parse(r);
+      let toolCalls: ToolCall[] = [];
+      if (parsed.tool_calls_json) {
+        try {
+          toolCalls = ToolCallArraySchema.parse(JSON.parse(parsed.tool_calls_json));
+        } catch {
+          toolCalls = [];
+        }
+      }
+      return {
+        id: parsed.id,
+        session_id: parsed.session_id,
+        role: parsed.role,
+        content: parsed.content,
+        tool_calls: toolCalls,
+        timestamp: parsed.timestamp,
+      };
+    });
+  }
+
+  /** Contiguous messages around a hit, no summarization (HERMES_PARITY.md §9). */
+  scrollSession(
+    sessionId: string,
+    opts: { aroundMessageId?: number; direction?: "before" | "after"; limit?: number } = {},
+  ): StoredMessage[] {
+    const limit = Math.max(1, Math.min(100, opts.limit ?? 20));
+    const direction = opts.direction ?? "after";
+    const anchor = opts.aroundMessageId ?? this.latestMessageId(sessionId);
+    if (anchor === null) return [];
+    const rows =
+      direction === "before"
+        ? this.db
+            .prepare("SELECT * FROM messages WHERE session_id = ? AND id <= ? ORDER BY id DESC LIMIT ?")
+            .all(sessionId, anchor, limit)
+            .reverse()
+        : this.db
+            .prepare("SELECT * FROM messages WHERE session_id = ? AND id >= ? ORDER BY id ASC LIMIT ?")
+            .all(sessionId, anchor, limit);
+    return this.parseMessages(rows);
+  }
+
+  /** Paginate a session oldest → newest. */
+  browseSession(sessionId: string, opts: { offset?: number; limit?: number } = {}): StoredMessage[] {
+    const limit = Math.max(1, Math.min(100, opts.limit ?? 20));
+    const offset = Math.max(0, opts.offset ?? 0);
+    const rows = this.db
+      .prepare("SELECT * FROM messages WHERE session_id = ? ORDER BY id ASC LIMIT ? OFFSET ?")
+      .all(sessionId, limit, offset);
+    return this.parseMessages(rows);
+  }
+
   searchSessions(query: string, projectHash?: string, limit = 10): Array<SessionSearchHit | SessionRecord> {
     const ftsQuery = safeFtsQuery(query);
     if (!ftsQuery) {

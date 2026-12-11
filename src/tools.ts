@@ -8,6 +8,7 @@ import { runHooks } from "./hooks.js";
 import { collectDiagnostics } from "./lsp.js";
 import { MCPManager } from "./mcpClient.js";
 import type { MemoryStore } from "./memory.js";
+import { MemoryToolArgsSchema, normalizeMemoryTarget } from "./memoryTypes.js";
 import {
   READ_ONLY_TOOLS,
   checkPermission,
@@ -197,8 +198,56 @@ export const BUILTIN_SCHEMAS: readonly ToolSchema[] = [
     },
   },
   {
+    name: "memory",
+    description:
+      "Curate persistent memory. target: 'user' (profile), 'memory' (global notes), or 'project' (this repo). " +
+      "Batch related edits in one call. Operations: add, patch (replace a span inside one entry), remove. " +
+      "The cap is checked on the final batch result, so remove/shorten and add together. Never store secrets.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", enum: ["user", "memory", "project"] },
+        operations: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            oneOf: [
+              {
+                type: "object",
+                properties: {
+                  action: { const: "add" },
+                  content: { type: "string", description: "New durable fact, preference, decision, or TODO." },
+                },
+                required: ["action", "content"],
+              },
+              {
+                type: "object",
+                properties: {
+                  action: { const: "patch" },
+                  old_text: { type: "string", description: "Unique span inside one existing entry." },
+                  content: { type: "string", description: "Replacement text for that span only." },
+                },
+                required: ["action", "old_text", "content"],
+              },
+              {
+                type: "object",
+                properties: {
+                  action: { const: "remove" },
+                  old_text: { type: "string", description: "Unique substring of the entry to remove." },
+                },
+                required: ["action", "old_text"],
+              },
+            ],
+          },
+        },
+      },
+      required: ["target", "operations"],
+    },
+  },
+  {
     name: "memory_save",
-    description: "Save a durable fact to persistent memory ('user', 'global', or 'project'). Never store secrets.",
+    description: "[Deprecated: use `memory`] Save a durable fact to persistent memory ('user', 'global', or 'project'). Never store secrets.",
     parameters: {
       type: "object",
       properties: {
@@ -210,7 +259,7 @@ export const BUILTIN_SCHEMAS: readonly ToolSchema[] = [
   },
   {
     name: "memory_update",
-    description: "Update an existing memory entry matched by unique substring.",
+    description: "[Deprecated: use `memory` with action `patch`] Replace one whole memory entry. Never store secrets.",
     parameters: {
       type: "object",
       properties: {
@@ -223,7 +272,7 @@ export const BUILTIN_SCHEMAS: readonly ToolSchema[] = [
   },
   {
     name: "memory_delete",
-    description: "Delete an outdated memory entry matched by unique substring.",
+    description: "[Deprecated: use `memory` with action `remove`] Delete an outdated memory entry matched by unique substring.",
     parameters: {
       type: "object",
       properties: {
@@ -235,15 +284,22 @@ export const BUILTIN_SCHEMAS: readonly ToolSchema[] = [
   },
   {
     name: "session_search",
-    description: "Search past session transcripts in SQLite FTS5 by keywords.",
+    description:
+      "Search past session transcripts (FTS5) or page through one session. " +
+      "mode 'discovery' (default) needs query; mode 'scroll' needs session_id plus optional around_message_id/direction; " +
+      "mode 'browse' needs session_id plus optional offset/limit.",
     parameters: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Keywords to search for." },
-        current_project_only: { type: "boolean", description: "Limit to current project (default true)." },
-        limit: { type: "integer", description: "Max results (default 6)." },
+        mode: { type: "string", enum: ["discovery", "scroll", "browse"] },
+        query: { type: "string", description: "Discovery keywords." },
+        current_project_only: { type: "boolean", description: "Discovery: limit to current project (default true)." },
+        session_id: { type: "string", description: "Scroll/browse: session id (prefix allowed)." },
+        around_message_id: { type: "integer", description: "Scroll: anchor message id." },
+        direction: { type: "string", enum: ["before", "after"], description: "Scroll direction (default after)." },
+        offset: { type: "integer", description: "Browse: 0-based offset (default 0)." },
+        limit: { type: "integer", description: "Max rows (discovery default 6, scroll/browse default 20)." },
       },
-      required: ["query"],
     },
   },
 ];
@@ -415,11 +471,27 @@ const MemoryDeleteArgs = z.object({
   match_text: z.string(),
 });
 
-const SessionSearchArgs = z.object({
-  query: z.string(),
-  current_project_only: z.boolean().default(true),
-  limit: z.coerce.number().int().default(6),
-});
+const MemoryToolArgs = MemoryToolArgsSchema;
+
+const SessionSearchArgs = z
+  .object({
+    mode: z.enum(["discovery", "scroll", "browse"]).default("discovery"),
+    query: z.string().optional(),
+    current_project_only: z.boolean().default(true),
+    session_id: z.string().optional(),
+    around_message_id: z.coerce.number().int().optional(),
+    direction: z.enum(["before", "after"]).default("after"),
+    offset: z.coerce.number().int().default(0),
+    limit: z.coerce.number().int().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.mode === "discovery" && !value.query?.trim()) {
+      ctx.addIssue({ code: "custom", path: ["query"], message: "query is required for discovery mode" });
+    }
+    if ((value.mode === "scroll" || value.mode === "browse") && !value.session_id?.trim()) {
+      ctx.addIssue({ code: "custom", path: ["session_id"], message: "session_id is required for scroll/browse mode" });
+    }
+  });
 
 function globPatternToRegex(pattern: string): RegExp {
   const norm = pattern.replace(/\\/g, "/");
@@ -755,42 +827,111 @@ async function runTask(rawArgs: Record<string, unknown>, ctx: ToolContext): Prom
   return ctx.subagentRunner(args.agent_type.toLowerCase(), args.prompt);
 }
 
+function runMemory(rawArgs: Record<string, unknown>, ctx: ToolContext): string {
+  const args = MemoryToolArgs.parse(rawArgs);
+  const target = normalizeMemoryTarget(args.target);
+  const result = ctx.memory.applyOperations(target, args.operations, {
+    origin: "tool",
+    writeApproval: ctx.config.memory.write_approval,
+  });
+  const payload: Record<string, unknown> = {
+    success: result.success,
+    message: result.message,
+    usage: result.usage,
+    results: result.results,
+    staged: result.staged,
+  };
+  if (result.error) payload.error = result.error;
+  if (result.stagedId) payload.staged_id = result.stagedId;
+  if (result.entries) payload.entries = result.entries;
+  if (result.currentEntries) payload.current_entries = result.currentEntries;
+  if (result.closestEntries) payload.closest_entries = result.closestEntries;
+  return JSON.stringify(payload, null, 2);
+}
+
 function runMemorySave(rawArgs: Record<string, unknown>, ctx: ToolContext): string {
   const args = MemorySaveArgs.parse(rawArgs);
-  const [, msg] = ctx.memory.save(args.target, args.content);
+  const [, msg] = ctx.memory.save(args.target, args.content, {
+    origin: "tool",
+    writeApproval: ctx.config.memory.write_approval,
+  });
   return msg;
 }
 
 function runMemoryUpdate(rawArgs: Record<string, unknown>, ctx: ToolContext): string {
   const args = MemoryUpdateArgs.parse(rawArgs);
-  const [, msg] = ctx.memory.update(args.target, args.old_text, args.new_text);
+  const [, msg] = ctx.memory.update(args.target, args.old_text, args.new_text, {
+    origin: "tool",
+    writeApproval: ctx.config.memory.write_approval,
+  });
   return msg;
 }
 
 function runMemoryDelete(rawArgs: Record<string, unknown>, ctx: ToolContext): string {
   const args = MemoryDeleteArgs.parse(rawArgs);
-  const [, msg] = ctx.memory.delete(args.target, args.match_text);
+  const [, msg] = ctx.memory.delete(args.target, args.match_text, {
+    origin: "tool",
+    writeApproval: ctx.config.memory.write_approval,
+  });
   return msg;
+}
+
+function formatStoredMessages(rows: readonly StoredMessageLike[]): string {
+  if (rows.length === 0) return "(no messages)";
+  return rows
+    .map((row) => `[#${row.id} ${row.timestamp} ${row.role}] ${row.content.replace(/\s+/g, " ").slice(0, 500)}`)
+    .join("\n");
+}
+
+interface StoredMessageLike {
+  readonly id: number;
+  readonly role: string;
+  readonly content: string;
+  readonly timestamp: string;
 }
 
 function runSessionSearch(rawArgs: Record<string, unknown>, ctx: ToolContext): string {
   const args = SessionSearchArgs.parse(rawArgs);
-  const limit = Math.max(1, Math.min(20, args.limit));
-  const hits = ctx.sessions.searchSessions(
-    args.query,
-    args.current_project_only ? ctx.config.projHash : undefined,
-    limit,
+  const mode = args.mode;
+  if (mode === "discovery") {
+    const limit = Math.max(1, Math.min(20, args.limit ?? 6));
+    const hits = ctx.sessions.searchSessions(
+      args.query ?? "",
+      args.current_project_only ? ctx.config.projHash : undefined,
+      limit,
+    );
+    if (hits.length === 0) return "No matching past sessions found.";
+    return hits
+      .map((h) => {
+        const sid = "session_id" in h ? h.session_id : h.id;
+        const title = h.title || "(untitled)";
+        const when = h.updated_at || "";
+        const snippet = ("snippet" in h ? h.snippet : undefined) || h.summary || "";
+        const role = "role" in h ? ` [${h.role}]` : "";
+        return `- [${sid}] (${when})${role} ${title}: ${snippet}`;
+      })
+      .join("\n");
+  }
+
+  const sessionId = args.session_id ?? "";
+  const session = ctx.sessions.getSession(sessionId);
+  if (!session) return `No session found matching '${sessionId}'.`;
+  if (mode === "scroll") {
+    const limit = Math.max(1, Math.min(100, args.limit ?? 20));
+    const rows = ctx.sessions.scrollSession(session.id, {
+      aroundMessageId: args.around_message_id,
+      direction: args.direction,
+      limit,
+    });
+    return `Session ${session.id} (${session.title || "untitled"}) scroll ${args.direction}:\n${formatStoredMessages(rows)}`;
+  }
+  const limit = Math.max(1, Math.min(100, args.limit ?? 20));
+  const offset = Math.max(0, args.offset);
+  const rows = ctx.sessions.browseSession(session.id, { offset, limit });
+  return (
+    `Session ${session.id} (${session.title || "untitled"}) browse offset=${offset} limit=${limit}:\n` +
+    formatStoredMessages(rows)
   );
-  if (hits.length === 0) return "No matching past sessions found.";
-  return hits
-    .map((h) => {
-      const sid = "session_id" in h ? h.session_id : h.id;
-      const title = h.title || "(untitled)";
-      const when = h.updated_at || "";
-      const snippet = ("snippet" in h ? h.snippet : undefined) || h.summary || "";
-      return `- [${sid}] (${when}) ${title}: ${snippet}`;
-    })
-    .join("\n");
 }
 
 type ToolHandler = (args: Record<string, unknown>, ctx: ToolContext) => Promise<string> | string;
@@ -806,6 +947,7 @@ const HANDLERS: Record<string, ToolHandler> = {
   web_fetch: (args) => runWebFetch(args),
   todo_list: runTodoList,
   task: runTask,
+  memory: runMemory,
   memory_save: runMemorySave,
   memory_update: runMemoryUpdate,
   memory_delete: runMemoryDelete,

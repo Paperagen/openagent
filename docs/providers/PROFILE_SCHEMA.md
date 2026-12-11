@@ -156,10 +156,14 @@ active_profile = "openrouter-work"
 api_format = "chat_completions"
 
 [memory]
-user_char_limit = 1375
-memory_char_limit = 2200
+user_char_limit = 1500
+memory_char_limit = 2500
 project_char_limit = 3000
 write_approval = false
+notifications = "on"
+review_enabled = true
+review_interval_turns = 10
+review_max_input_tokens = 0
 ```
 
 Remove `api_key` from the documented path (still parse it for migration, but warn once and recommend `/provider`).
@@ -169,12 +173,7 @@ Remove `api_key` from the documented path (still parse it for migration, but war
 ```ts
 active_profile: z.string().optional(),
 api_format: ApiFormatSchema.optional(),
-memory: z.object({
-  user_char_limit: z.number().int().positive().default(1375),
-  memory_char_limit: z.number().int().positive().default(2200),
-  project_char_limit: z.number().int().positive().default(3000),
-  write_approval: z.boolean().default(false),
-}).optional(),
+memory: MemoryConfigSchema.partial().optional(),
 ```
 
 Note: `profiles.json` is the source of truth for profiles; `provider`/`model` in TOML are only a fallback + last-used hint.

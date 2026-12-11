@@ -2,8 +2,8 @@
 
 > **Clean-room specification.** Behavioral parity with Hermes Agent's persistent memory (MIT, © Nous Research). Hermes is Python; OpenAgent is TypeScript, so this is a reimplementation of behavior, not a code port. OpenClaude is not involved in this document.
 
-Status: **draft for Phase 4–5**
-Related: [`../providers/PROFILE_SCHEMA.md`](../providers/PROFILE_SCHEMA.md) · `src/memory.ts` · `src/tools.ts` · `src/agent.ts` · `src/sessions.ts`
+Status: **implemented (Phase 4–5)**
+Related: [`../providers/PROFILE_SCHEMA.md`](../providers/PROFILE_SCHEMA.md) · `src/memory.ts` · `src/memoryPending.ts` · `src/memoryTypes.ts` · `src/tools.ts` · `src/agent.ts` · `src/sessions.ts`
 
 ---
 
@@ -26,20 +26,25 @@ Related: [`../providers/PROFILE_SCHEMA.md`](../providers/PROFILE_SCHEMA.md) · `
 
 ## 2. Target parity matrix
 
-| Hermes behavior | Gap in OpenAgent | Priority |
-|---|---|---|
-| Single `memory` tool with top-level `target` + batched `operations` | Three separate tools | P1 |
-| `patch` replaces a **span** inside an entry | `update()` replaces the whole entry | P1 |
-| `remove` by unique substring | `delete()` exists (whole entry) | P1 |
-| Hard cap → **error** with usage + current entries + closest matches | Silent eviction (`kept.shift()`) | P1 |
-| Duplicate → explicit "no duplicate added" | Silent skip | P2 |
-| `write_approval` staging + `/memory pending/approve/reject` | None | P2 |
-| Injection/exfiltration + invisible-Unicode scan | Secret check only | P2 |
-| `session_search` shapes: discovery / scroll / browse | Discovery only | P2 |
-| `memory_notifications` off/on/verbose | None | P3 |
-| Configurable caps | Constants | P1 |
-| `/journey` learning timeline | None | P4 (defer) |
-| Frozen snapshot | Already correct | — |
+| Hermes behavior | OpenAgent implementation | Priority | Status |
+|---|---|---|---|
+| Single `memory` tool with top-level `target` + batched `operations` | `memory` in `src/tools.ts`; aliases retained | P1 | ✅ |
+| `patch` replaces a **span** inside an entry | `MemoryStore.patch` / `applyOperations({action:"patch"})` | P1 | ✅ |
+| `remove` by unique substring | `applyOperations({action:"remove"})`; `delete()` whole-entry | P1 | ✅ |
+| Hard cap → **error** with usage + current entries + closest matches | `applyOperations` failure payload; no eviction | P1 | ✅ |
+| Duplicate → explicit "no duplicate added" | duplicate op result | P2 | ✅ |
+| `write_approval` staging + `/memory pending/approve/reject` | `src/memoryPending.ts` + CLI commands | P2 | ✅ |
+| Injection/exfiltration + invisible-Unicode scan | `scanMemoryContent` in `src/safety.ts` | P2 | ✅ |
+| `session_search` shapes: discovery / scroll / browse | `SessionStore.scrollSession` / `browseSession` | P2 | ✅ |
+| `memory_notifications` off/on/verbose | `Config.memory.notifications` + `OpenAgent.onMemoryNotice` | P3 | ✅ |
+| Configurable caps | `[memory] *_char_limit` | P1 | ✅ |
+| `/journey` learning timeline | None | P4 | deferred |
+| Frozen snapshot | already correct; usage headers added | — | ✅ |
+
+Implementation notes:
+- Defaults remain the previous hardcoded caps (1500 / 2500 / 3000) when no `[memory]` section exists.
+- Background review writes always go through the staging queue, even when `write_approval = false`; inspect them with `/memory pending`.
+- The only internal `replace` action exists for the deprecated whole-entry `memory_update` alias; the public `memory` tool has no `replace`.
 
 ---
 
@@ -117,11 +122,14 @@ This is the key Hermes behavior: the limit is checked on the **batch result**, s
 
 ```toml
 [memory]
-user_char_limit = 1375      # ~500 tokens
-memory_char_limit = 2200    # ~800 tokens
+user_char_limit = 1500      # default; previously hardcoded
+memory_char_limit = 2500
 project_char_limit = 3000
 write_approval = false
 notifications = "on"        # off | on | verbose
+review_enabled = true
+review_interval_turns = 10
+review_max_input_tokens = 0 # 0 = unlimited
 ```
 
 `Config` gains `memory: MemoryConfig`. `MemoryStore` takes caps from config, not constants.
@@ -137,8 +145,8 @@ notifications = "on"        # off | on | verbose
 ```json
 {
   "success": false,
-  "error": "Memory at 2100/2200 chars; this batch would exceed the limit by 153 chars. Reissue ONE batch that removes or shortens stale entries to free at least 153 chars and adds this entry.",
-  "usage": "2100/2200",
+  "error": "Memory at 2300/2500 chars; this batch would exceed the limit by 153 chars. Reissue ONE batch that removes or shortens stale entries to free at least 153 chars and adds this entry.",
+  "usage": "2300/2500",
   "current_entries": ["…"],
   "closest_entries": ["…"]
 }
@@ -236,11 +244,11 @@ Keep the frozen snapshot, but add a usage header per store (Hermes-style):
 [Project: myrepo]
 Last Session Summary: …
 
-[USER PROFILE] 48% — 660/1375 chars
+[USER PROFILE] 44% — 660/1500 chars
 - Prefers TypeScript over JavaScript
 - Uses Windows + PowerShell
 
-[GLOBAL MEMORY] 31% — 682/2200 chars
+[GLOBAL MEMORY] 27% — 682/2500 chars
 - …
 
 [PROJECT MEMORY] 12% — 360/3000 chars
@@ -276,14 +284,13 @@ type SessionSearchArgs =
 
 ## 10. Background review parity
 
-Already implemented: `runMemoryReview` every 10 turns + on exit, with `effectiveReviewModel`.
+Implemented: `runMemoryReview` every `review_interval_turns` (default 10) + on exit, with `effectiveReviewModel`.
 
-Add:
 - `[memory] review_enabled = true` and `review_interval_turns = 10`.
 - When the review model differs from the chat model, replay a **digest** (recent turns verbatim + summary of older) instead of the full transcript.
 - `review_max_input_tokens` cap (0 = unlimited); default derived from the model window.
-- If the review runs on a local provider, queue it until idle (optional; Phase 5).
-- Notifications: `💾 Memory updated` (`on`), or `💾 Memory ➕ <preview>` (`verbose`), or nothing (`off`).
+- Review writes (facts **and** drops) always stage in `pending/memory/` so background work never mutates memory directly.
+- Notifications: `💾 Memory updated` (`on`), or `💾 Memory ➕ <preview>` (`verbose`), or nothing (`off`); staged writes always point to `/memory pending`.
 
 ---
 
@@ -298,17 +305,17 @@ Add:
 
 ## 12. Acceptance tests
 
-- [ ] `memory` tool batches add+remove+add; cap checked on the final result.
-- [ ] Overflow returns `success: false` with `usage`, `current_entries`, `closest_entries`; file unchanged.
-- [ ] Duplicate `add` returns success with `no duplicate added`; no duplicate line written.
-- [ ] `patch` with a unique span edits only that span; ambiguous span errors with candidates.
-- [ ] Exact whole-entry `old_text` wins over a substring match.
-- [ ] `write_approval: true` stages; `/memory approve` applies only if `targetHash` matches.
-- [ ] Injection/exfil/invisible-Unicode entries are rejected.
-- [ ] Snapshot is frozen at session start; a mid-session add appears only next session.
-- [ ] `session_search` discovery/scroll/browse each return correct rows.
-- [ ] Caps come from config; changing them changes behavior without code edits.
-- [ ] `npm test` covers the above with an isolated temp home directory.
+- [x] `memory` tool batches add+remove+add; cap checked on the final result.
+- [x] Overflow returns `success: false` with `usage`, `current_entries`, `closest_entries`; file unchanged.
+- [x] Duplicate `add` returns success with `no duplicate added`; no duplicate line written.
+- [x] `patch` with a unique span edits only that span; ambiguous span errors with candidates.
+- [x] Exact whole-entry `old_text` wins over a substring match.
+- [x] `write_approval: true` stages; `/memory approve` applies only if `targetHash` matches.
+- [x] Injection/exfil/invisible-Unicode entries are rejected.
+- [x] Snapshot is frozen at session start; a mid-session add appears only next session.
+- [x] `session_search` discovery/scroll/browse each return correct rows.
+- [x] Caps come from config; changing them changes behavior without code edits.
+- [x] `npm test` covers the above with an isolated temp home directory (`tests/memoryParity.test.ts`).
 
 ---
 

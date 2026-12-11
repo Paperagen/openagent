@@ -106,6 +106,11 @@ describe("memory", () => {
     const reply1 = await agent1.runTurn("Remember that this project uses FastAPI + SQLite.");
     expect(reply1).toContain("Saved");
     await agent1.close(true);
+    // Background review stages its writes even when the approval gate is off
+    // (HERMES_PARITY.md §6); approving applies them for the next session.
+    expect(agent1.memory.listPending().length).toBeGreaterThan(0);
+    const approvals = agent1.memory.approvePending("all");
+    expect(approvals.every((r) => r.ok)).toBe(true);
 
     const llm2 = new FakeLLM([mkResp({ text: "Yes, this project uses FastAPI + SQLite and pytest -q." })]);
     const agent2 = new OpenAgent(cfg, llm2);

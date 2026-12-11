@@ -6,7 +6,7 @@ OpenAgent is a **pure TypeScript + React 19 + Ink 8** codebase targeting Node.js
 
 ```powershell
 npm run typecheck   # npx tsc --noEmit (strict: true, noUncheckedIndexedAccess: true)
-npm test            # npx vitest run (12 test suites across tests/*.test.ts(x))
+npm test            # npx vitest run (13 test suites across tests/*.test.ts(x))
 npm run build       # tsup -> dist/cli.js and dist/index.js (cleans dist/ first)
 npm run build:bin   # bun run scripts/build-bin.mjs -> dist/openagent(.exe)
 ```
@@ -18,9 +18,10 @@ npm run build:bin   # bun run scripts/build-bin.mjs -> dist/openagent(.exe)
 - `src/cli.tsx` — Commander CLI entrypoint, `<OpenAgentApp />` Ink root with `<Static>` scrollback, slash command router, headless `--format json` mode
 - `src/agent.ts` — `OpenAgent` loop, `buildSystemPrompt`, `@explore`/`@plan`/`@general` subagents, auto-compaction, async session & memory persistence
 - `src/llm.ts` — `@google/genai` Interactions API & `openai` adapter with 30s TTFT / 60s stall deadlines and retries
-- `src/tools.ts` — 14 built-in tools with Zod argument validation, parallel read-only dispatch, sequential mutating execution, and diff previews
+- `src/tools.ts` — 15 built-in tools with Zod argument validation, parallel read-only dispatch, sequential mutating execution, and diff previews
 - `src/safety.ts` — `BUILD`/`PLAN` mode gates, `suggest`/`auto-edit`/`full-auto` approvals, `[permissions]` rules, path containment, secret redaction
-- `src/memory.ts` — Hermes-style persistent memory (`USER.md`, global `MEMORY.md`, project `MEMORY.md` with Last Session Summary) & 10-turn background curation
+- `src/memory.ts` — Hermes-style persistent memory (`USER.md`, global `MEMORY.md`, project `MEMORY.md` with Last Session Summary), batched `add`/`patch`/`remove`, config caps, background curation
+- `src/memoryPending.ts` — `write_approval` staging under `~/.openagent/pending/memory/` (target-hash guarded)
 - `src/sessions.ts` — SQLite + FTS5 `~/.openagent/sessions.db` (`better-sqlite3` on Node, `bun:sqlite` under Bun)
 - `src/undo.ts` — Shadow-git snapshots (`~/.openagent/snapshots/<hash>.git`) for `/undo`, `/redo`, `/timeline`
 - `src/providers/` — Descriptor-driven multi-provider registry: profiles/credentials storage, env detection, quirks, OpenAI-compatible + Responses + Anthropic + Gemini transports, model discovery and connection tests

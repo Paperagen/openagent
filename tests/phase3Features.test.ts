@@ -207,6 +207,7 @@ cfg.approval = "full-auto";
 const a = new OpenAgent(cfg, fakeLlm);
 await a.runTurn("Remember we use PostgreSQL 16");
 await a.close(true);
+a.memory.approvePending("all");
 `,
       "utf8",
     );

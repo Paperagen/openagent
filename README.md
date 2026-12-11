@@ -12,8 +12,9 @@ Open-source, terminal-based AI coding agent built with **TypeScript + React 19 +
   - `memory/USER.md` — who you are, coding style, and preferences.
   - `memory/MEMORY.md` — global facts and reusable lessons.
   - `projects/<project-hash>/MEMORY.md` — per-project stack, commands, decisions, TODOs, and **Last Session Summary**.
-  - `sessions.db` — SQLite + FTS5 (`better-sqlite3` on Node.js, `bun:sqlite` in compiled Bun binaries) searchable transcript database (`/sessions`, `session_search`).
-  - Non-blocking background persistence after replies + automatic curation every 10 turns and on clean exit (never storing secrets).
+  - `sessions.db` — SQLite + FTS5 (`better-sqlite3` on Node.js, `bun:sqlite` in compiled Bun binaries) searchable transcript database (`/sessions`, `session_search` discovery/scroll/browse).
+  - Unified `memory` tool with batched `add` / `patch` (span-level) / `remove`; hard char caps from `[memory]` with no silent eviction; duplicate detection; secret/injection/exfiltration/invisible-Unicode scanning.
+  - Optional `write_approval` staging in `pending/memory/` with `/memory pending|approve|reject|approval`, plus configurable background curation (`review_enabled`, interval, digest, notification modes) and usage headers in the frozen session-start snapshot.
 - **Safe Editing, Approvals & Shadow-Git Undo**:
   - `BUILD` (full tools) and `PLAN` (strictly read-only) modes, toggled anytime with `Tab` or `/mode`.
   - Three approval levels (`suggest`, `auto-edit`, `full-auto`), per-tool/pattern `[permissions]` rules, project-root write containment, destructive-command guard, secret redaction, pre-edit diff previews inside `[y]es / [n]o / [a]lways / [p]roject always / [r]eject with feedback` (bare `Enter` will not accidentally approve), and shadow-git `/undo`, `/redo`, `/timeline`, `/fork`.
@@ -160,7 +161,7 @@ approval = "auto-edit"
 | `/timeline` | View numbered user turns and shadow-git undo snapshots |
 | `/fork [turn_n]` | Branch the conversation (up to turn `N`) into a new session |
 | `/export [file.md]` | Export current session transcript to Markdown |
-| `/memory [view\|save\|edit\|delete]` | Inspect, add, edit, or delete curated memory entries |
+| `/memory [view\|save\|edit\|delete\|pending\|approve\|reject\|approval]` | Inspect or edit memory; manage staged writes and write approval |
 | `/forget <topic>` | Remove all memory entries matching a topic |
 | `/sessions [query]` | List recent sessions or full-text search (FTS5) transcripts |
 | `/resume [id]` | Resume a session by ID or pick interactively |
@@ -202,7 +203,7 @@ Independent read-only tools run in parallel; mutating tools, shell commands, and
 - **Files & Search (parallel-safe)**: `read_file`, `list_dir`, `glob`, `grep`, `web_fetch`
 - **Edits & Execution (sequential)**: `write_file`, `edit_file`, `bash` (with timeout + output truncation)
 - **Planning & Delegation**: `todo_list` (updates live checklist panel), `task` (isolated `explore`, `plan`, `general`, or custom subagents)
-- **Memory & Recall**: `memory_save`, `memory_update`, `memory_delete`, `session_search`
+- **Memory & Recall**: `memory` (batched add/patch/remove; deprecated aliases `memory_save`, `memory_update`, `memory_delete`), `session_search` (discovery / scroll / browse)
 - **Extensions**: Configured stdio MCP tools (`mcp__<server>__<tool>`) and `pre_tool` / `post_tool` shell hooks
 
 ---
@@ -237,9 +238,10 @@ src/
   providers/       # Descriptor-driven provider registry, profiles, credentials, quirks, transports
   agent.ts         # Tool-calling loop, subagents, compaction, async background persistence
   llm.ts           # Gemini native, OpenAI-compatible + Responses adapters, Anthropic native, deadlines, retries
-  tools.ts         # 14 built-in tools, Zod arg schemas, parallel/serial dispatcher, diff previews
-  safety.ts        # BUILD/PLAN gates, approval levels, [permissions] rules, secret redaction
-  memory.ts        # USER.md, global/project MEMORY.md, 10-turn background curation
+  tools.ts         # 15 built-in tools, Zod arg schemas, parallel/serial dispatcher, diff previews
+  safety.ts        # BUILD/PLAN gates, approval levels, [permissions] rules, secret + memory scanning
+  memory.ts        # MEMORY.md/USER.md stores, batched patch/remove, caps, background curation
+  memoryPending.ts # write-approval staging (~/.openagent/pending/memory)
   sessions.ts      # SQLite + FTS5 (~/.openagent/sessions.db) via better-sqlite3 / bun:sqlite
   undo.ts          # Shadow-git snapshots (~/.openagent/snapshots/<hash>.git)
   lsp.ts           # Post-edit syntax/LSP diagnostics (pyright, ruff, Python/JSON, custom [lsp])
@@ -287,5 +289,5 @@ npm run build:bin    # Compile standalone executable dist/openagent(.exe) with B
 ## Current Status & Scope
 
 - **TypeScript Build & Typecheck**: `npx tsc --noEmit` passes with zero errors; `tsup` bundles `dist/cli.js` and `dist/index.js`; `bun run scripts/build-bin.mjs` compiles standalone `dist/openagent.exe` (verified with `--help` and headless `--format json`).
-- **Test Suite (`npm test`)**: **12 Vitest test files / 77 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions, memory persistence across separate Node subprocesses, shadow-git undo/redo, provider registry/transports/wizard, Ink UI Nordic Instrument rendering, keyboard interactions, themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling.
+- **Test Suite (`npm test`)**: **13 Vitest test files / 88 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions (discovery/scroll/browse), memory parity (batched caps, patch spans, staging, background drops, scanning, frozen snapshots), shadow-git undo/redo, provider registry/transports/wizard, Ink UI Nordic Instrument rendering, keyboard interactions, themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling.
 - **Not Verified Live**: Live remote Gemini/OpenAI streaming calls and live interactive PTY sessions have not been exercised against remote servers in this environment (verified via mock LLMs and `ink-testing-library`).

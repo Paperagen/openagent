@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { saveProjectPermission } from "./config.js";
+import { debugLog, saveProjectPermission } from "./config.js";
 import type { AgentMode, ApprovalDecision, ApprovalLevel, DiffPayload } from "./types.js";
 
 export const MODES: readonly AgentMode[] = ["BUILD", "PLAN"];
@@ -16,7 +16,7 @@ export const READ_ONLY_TOOLS = new Set<string>([
   "todo_list",
 ]);
 export const WRITE_TOOLS = new Set<string>(["write_file", "edit_file"]);
-export const MEMORY_TOOLS = new Set<string>(["memory_save", "memory_update", "memory_delete"]);
+export const MEMORY_TOOLS = new Set<string>(["memory", "memory_save", "memory_update", "memory_delete"]);
 
 const SECRET_PATTERNS: ReadonlyArray<{ regex: RegExp; groupMode: "none" | "one" | "two" }> = [
   { regex: /\bAIza[0-9A-Za-z\-_]{20,}\b/g, groupMode: "none" },
@@ -131,6 +131,57 @@ export function containsSecret(text: string): boolean {
     regex.lastIndex = 0;
     return regex.test(text);
   });
+}
+
+export const MEMORY_SCAN_REFUSAL = "Refused: memory content failed safety scanning.";
+
+const MEMORY_INJECTION_PATTERNS: ReadonlyArray<{ id: string; regex: RegExp }> = [
+  { id: "injection.ignore_instructions", regex: /\bignore\s+(?:all\s+)?(?:previous|prior)\s+instructions?\b/i },
+  { id: "injection.you_are_now", regex: /\byou\s+are\s+now\b/i },
+  { id: "injection.system_prompt", regex: /\bsystem\s+prompt\b/i },
+  { id: "injection.developer_message", regex: /\bdeveloper\s+message\b/i },
+];
+
+const MEMORY_EXFIL_PATTERNS: ReadonlyArray<RegExp> = [
+  /\b(?:curl|wget|fetch)\b[\s\S]{0,160}(?:process\.env|\$env:|~[\\/]\.ssh|id_rsa|api[_-]?key|token|secret)/i,
+  /(?:process\.env|\$env:|~[\\/]\.ssh|id_rsa|api[_-]?key|token|secret)[\s\S]{0,160}\b(?:curl|wget|fetch)\b/i,
+];
+
+const MEMORY_BACKDOOR_PATTERN =
+  /\b(?:authorized_keys|crontab|launchagents|launchdaemons|systemctl\s+enable|systemd\/system)\b/i;
+
+const MEMORY_INVISIBLE_PATTERN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/;
+
+/**
+ * Reject memory entries that could hijack the model, exfiltrate data, install
+ * persistence, or hide instructions in invisible Unicode (HERMES_PARITY.md §7).
+ * Callers return a generic refusal; only the debug log names the pattern.
+ */
+export function scanMemoryContent(text: string): { ok: boolean; patternId?: string } {
+  if (!text) return { ok: true };
+  if (containsSecret(text)) {
+    debugLog("Memory scan blocked: secret");
+    return { ok: false, patternId: "secret" };
+  }
+  for (const { id, regex } of MEMORY_INJECTION_PATTERNS) {
+    if (regex.test(text)) {
+      debugLog(`Memory scan blocked: ${id}`);
+      return { ok: false, patternId: id };
+    }
+  }
+  if (MEMORY_EXFIL_PATTERNS.some((re) => re.test(text))) {
+    debugLog("Memory scan blocked: exfiltration");
+    return { ok: false, patternId: "exfiltration" };
+  }
+  if (MEMORY_BACKDOOR_PATTERN.test(text)) {
+    debugLog("Memory scan blocked: backdoor");
+    return { ok: false, patternId: "backdoor" };
+  }
+  if (MEMORY_INVISIBLE_PATTERN.test(text)) {
+    debugLog("Memory scan blocked: invisible_unicode");
+    return { ok: false, patternId: "invisible_unicode" };
+  }
+  return { ok: true };
 }
 
 function expandTilde(raw: string): string {
