@@ -7,6 +7,7 @@ import { Box, Static, Text, render, useApp, useInput, useStdout } from "ink";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { OpenAgent } from "./agent.js";
 import {
+  APP_VERSION,
   type Config,
   debugLog,
   loadConfig,
@@ -1759,6 +1760,7 @@ export async function runCli(argv = process.argv): Promise<number> {
   const program = new Command();
   program
     .name("openagent")
+    .version(APP_VERSION, "-v, --version", "Print the OpenAgent version and exit.")
     .description("OpenAgent: terminal AI coding agent with persistent memory.")
     .option("-p, --prompt <text>", "Run a single headless prompt and exit.")
     .option("--format <format>", "Headless output format: text or json.", "text")

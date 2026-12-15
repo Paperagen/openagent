@@ -1,6 +1,12 @@
 # OpenAgent
 
-Open-source, terminal-based AI coding agent built with **TypeScript + React 19 + Ink 8** (for **npm / npx** via Node.js `>=22` and standalone binaries via `bun build --compile`), featuring **Hermes-Agent-style persistent memory** across sessions and projects and powered by the **Google Gemini Interactions API** (`@google/genai`) or any OpenAI-compatible endpoint (Ollama, OpenRouter, OpenAI, LM Studio).
+[![CI](https://github.com/Paperagen/openagent/actions/workflows/ci.yml/badge.svg)](https://github.com/Paperagen/openagent/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Paperagen/openagent/actions/workflows/codeql.yml/badge.svg)](https://github.com/Paperagen/openagent/actions/workflows/codeql.yml)
+[![npm](https://img.shields.io/npm/v/@anirudhmkdev/openagent.svg)](https://www.npmjs.com/package/@anirudhmkdev/openagent)
+[![node](https://img.shields.io/node/v/@anirudhmkdev/openagent.svg)](https://www.npmjs.com/package/@anirudhmkdev/openagent)
+[![license](https://img.shields.io/github/license/Paperagen/openagent.svg)](LICENSE)
+
+Open-source, terminal-based AI coding agent built with **TypeScript + React 19 + Ink 8** (for **npm / npx** via Node.js `>=22` and standalone binaries via `bun build --compile`), featuring **Hermes-Agent-style persistent memory** across sessions and projects and powered by the **Google Gemini Interactions API** (`@google/genai`), **Anthropic**, or any OpenAI-compatible endpoint (Ollama, OpenRouter, OpenAI, LM Studio).
 
 ---
 
@@ -33,18 +39,36 @@ Open-source, terminal-based AI coding agent built with **TypeScript + React 19 +
 ### Install via npm / npx
 
 ```bash
-# Run directly with npx
-npx openagent-cli
+# Run directly with npx (no install)
+npx @anirudhmkdev/openagent
 
 # Or install globally
-npm install -g openagent-cli
-openagent --help
+npm install -g @anirudhmkdev/openagent
+openagent --version
+```
+
+### Standalone binary (no Node.js required)
+
+Download the binary for your platform from the
+[latest release](https://github.com/Paperagen/openagent/releases/latest), verify
+it with the published `.sha256`, and put it on your `PATH`:
+
+```powershell
+# Windows
+Invoke-WebRequest -Uri "https://github.com/Paperagen/openagent/releases/latest/download/openagent-windows-x64.exe" -OutFile openagent.exe
+.\openagent.exe --version
+```
+
+```bash
+# macOS / Linux
+curl -fsSLO "https://github.com/Paperagen/openagent/releases/latest/download/openagent-linux-x64"
+chmod +x openagent-linux-x64 && ./openagent-linux-x64 --version
 ```
 
 ### Local Development (from Source)
 
 ```powershell
-git clone <repo-url> OpenAgent_cli
+git clone https://github.com/Paperagen/openagent.git OpenAgent_cli
 cd OpenAgent_cli
 
 npm install
@@ -87,6 +111,7 @@ npm run build:bin
 
 ```bash
 openagent                                      # Launch interactive Ink TUI
+openagent --version                            # Print version and exit
 openagent -p "Explain src/cli.tsx"             # Headless single prompt
 openagent -p "hi" --format json                # Headless NDJSON event stream
 openagent --continue                           # Continue latest project session
@@ -269,7 +294,7 @@ Architecture notes and research docs live in [`docs/`](docs/):
 
 ```powershell
 npm run typecheck    # tsc --noEmit (strict + noUncheckedIndexedAccess)
-npm test             # Run all 9 Vitest suites (37 tests, incl. ink-testing-library)
+npm test             # Run all 15 Vitest suites (99 tests, incl. ink-testing-library)
 npm run build        # Bundle dist/cli.js and dist/index.js with tsup
 npm run build:bin    # Compile standalone executable dist/openagent(.exe) with Bun
 ```
@@ -289,5 +314,27 @@ npm run build:bin    # Compile standalone executable dist/openagent(.exe) with B
 ## Current Status & Scope
 
 - **TypeScript Build & Typecheck**: `npx tsc --noEmit` passes with zero errors; `tsup` bundles `dist/cli.js` and `dist/index.js`; `bun run scripts/build-bin.mjs` compiles standalone `dist/openagent.exe` (verified with `--help` and headless `--format json`).
-- **Test Suite (`npm test`)**: **13 Vitest test files / 88 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions (discovery/scroll/browse), memory parity (batched caps, patch spans, staging, background drops, scanning, frozen snapshots), shadow-git undo/redo, provider registry/transports/wizard, Ink UI Nordic Instrument rendering, keyboard interactions, themes/breakpoints, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling.
+- **Test Suite (`npm test`)**: **15 Vitest test files / 99 tests passing** covering tools, permissions, compaction, SQLite FTS5 sessions (discovery/scroll/browse), memory parity (batched caps, patch spans, staging, background drops, scanning, frozen snapshots), shadow-git undo/redo, provider registry/transports/wizard, Ink UI Nordic Instrument rendering, keyboard interactions, themes/breakpoints, width-resilient banner/status-bar/wizard layouts, `NO_COLOR`/ASCII fallbacks, and timeout/cancel handling.
 - **Not Verified Live**: Live remote Gemini/OpenAI streaming calls and live interactive PTY sessions have not been exercised against remote servers in this environment (verified via mock LLMs and `ink-testing-library`).
+
+---
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first,
+and run the full gate before opening a pull request:
+
+```powershell
+npm run verify   # typecheck + test + build
+```
+
+Bug reports and feature requests use the issue templates; security issues should
+go through [private advisories](https://github.com/Paperagen/openagent/security/advisories/new)
+instead of a public issue (see [SECURITY.md](SECURITY.md)).
+
+Release history lives in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Paperagen
+

@@ -1,0 +1,90 @@
+name: Bug report
+description: Something in the TUI, a tool, or a provider is broken.
+title: "[bug] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do **not** paste API keys, tokens, or
+        `.env` contents — redact them as `<redacted>`.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `openagent` in an empty folder
+        2. /provider → add preset X
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: OpenAgent version
+      description: Output of `openagent --version`, or the commit/binary you built.
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - npm (global)
+        - npx
+        - Standalone binary (GitHub release)
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: OS and terminal
+      placeholder: Windows 11 · Windows Terminal 1.22 / macOS 15 · iTerm2 / Ubuntu 24.04 · Alacritty
+    validations:
+      required: true
+
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      description: Output of `node --version` (skip for standalone binaries).
+      placeholder: v22.15.0
+
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and model
+      description: Which provider profile was active? (`gemini`, `openai`, `anthropic`, a local server, …)
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug output
+      description: Re-run with `openagent --debug` (or `OPENAGENT_DEBUG=1`) and paste the relevant tail.
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues for duplicates.
+          required: true
+        - label: I removed secrets, tokens, and private paths from this report.
+          required: true

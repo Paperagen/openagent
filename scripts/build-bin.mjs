@@ -1,7 +1,9 @@
+const outfile = process.env.OPENAGENT_BIN_OUTFILE ?? "dist/openagent";
+
 const res = await Bun.build({
   entrypoints: ["src/cli.tsx"],
   compile: {
-    outfile: "dist/openagent",
+    outfile,
   },
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),

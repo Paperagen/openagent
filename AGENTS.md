@@ -6,7 +6,7 @@ OpenAgent is a **pure TypeScript + React 19 + Ink 8** codebase targeting Node.js
 
 ```powershell
 npm run typecheck   # npx tsc --noEmit (strict: true, noUncheckedIndexedAccess: true)
-npm test            # npx vitest run (13 test suites across tests/*.test.ts(x))
+npm test            # npx vitest run (15 test suites across tests/*.test.ts(x))
 npm run build       # tsup -> dist/cli.js and dist/index.js (cleans dist/ first)
 npm run build:bin   # bun run scripts/build-bin.mjs -> dist/openagent(.exe)
 ```

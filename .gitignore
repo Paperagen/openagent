@@ -1,9 +1,29 @@
 node_modules/
 dist/
+coverage/
+*.tgz
+
+# Environment & secrets
 .env
+.env.*
+!.env.example
+
+# Local agent tooling (not part of the product)
+.agents/
+.codex/
+.freebuff/
+.impeccable/
+skills-lock.json
+
+# Audit scratch space
+/.tui-audit/
+
+# Build & editor noise
 *.tsbuildinfo
 .venv/
 .pytest_cache/
 __pycache__/
 *.pyc
 .DS_Store
+Thumbs.db
+*.log

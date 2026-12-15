@@ -42,11 +42,25 @@
       "source": "cursor/plugins",
       "sourceType": "github"
     },
+    "terminal-ui": {
+      "commit": "cf93c57cac89d6fc3e4194686000411567f5caf3",
+      "computedHash": "b2705ee40363c9835cc6696e8f9476568bea1ba480ccdb076b50aaec7c5f053d",
+      "skillPath": "skills/.curated/terminal-ui/SKILL.md",
+      "source": "pproenca/dot-skills",
+      "sourceType": "github"
+    },
     "tui-design": {
       "commit": "03e76c06caa83f5c1c606cf28d46b92f6e129ef0",
       "computedHash": "c6f6cd2dc4a411950f7b85e9123f0ff0c11fddf3af48e2f07b6d7cfeb9f0b715",
       "skillPath": "skills/tui-design/SKILL.md",
       "source": "pageton/tui-design-skill",
+      "sourceType": "github"
+    },
+    "tui-vhs-audit": {
+      "commit": "db0443e86d3f305a0cb64b0c600f6fe51775ee70",
+      "computedHash": "2c093d4acbc0c7720279871d6ae5d9c35c8f791210ccf954debea398352f4902",
+      "skillPath": "skills/tui-vhs-audit/SKILL.md",
+      "source": "rigerc/my-skills",
       "sourceType": "github"
     },
     "typescript-best-practices": {
