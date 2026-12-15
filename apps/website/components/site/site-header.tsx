@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { cn } from "cn";
 import { NAV_ITEMS, SITE_LINKS } from "@/lib/site-data";
@@ -14,6 +15,14 @@ export function SiteHeader() {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const shouldReduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 160,
+    damping: 30,
+    mass: 0.35,
+  });
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -57,7 +66,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-border bg-[#0b1018]/92 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
@@ -131,6 +140,15 @@ export function SiteHeader() {
         </button>
       </div>
 
+      {/* Hairline scroll telemetry indicator */}
+      {!shouldReduceMotion ? (
+        <motion.div
+          aria-hidden="true"
+          style={{ scaleX: smoothProgress, transformOrigin: "0%" }}
+          className="pointer-events-none h-[2px] w-full bg-primary/80"
+        />
+      ) : null}
+
       {menuOpen ? (
         <div
           ref={menuRef}
@@ -138,7 +156,7 @@ export function SiteHeader() {
           role="dialog"
           aria-modal="true"
           aria-label="Site navigation"
-          className="border-t border-border bg-[#131924] px-4 py-4 md:hidden"
+          className="border-t border-border bg-[#0f1520] px-4 py-4 md:hidden"
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">

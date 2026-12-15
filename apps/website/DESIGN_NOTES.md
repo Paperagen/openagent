@@ -1,57 +1,34 @@
-# OpenAgent Website — Design Notes
+# OpenAgent Website — Design & Motion Notes
 
 ## 1. Visual Direction
-**Direction:** Nordic Instrument + Swiss Modernism 2.0 (`minimalism-and-swiss-style`, `swiss-modernism-2-0`, `dark-mode-oled` surface discipline, `micro-interactions`).
+**Direction:** **Architectural Instrument** — fusing OpenAgent's **Nordic Instrument** (`docs/DESIGN_SYSTEM.md`) palette with Awwwards-studied engineering precision (`cerebrium.ai` and `sstr.tech/en/`, inspected via `awwwards-mcp` and `rea` CDP):
 
-OpenAgent is a local-first terminal coding agent whose own TUI is built around the **Nordic Instrument** system (`nord` Polar Night slates, Frost cyan rails, Aurora green/amber mode signals, and quiet utility copy). Extending that exact visual world to the web makes the site and the terminal demo video feel like one coherent engineering instrument.
+- **Light / Dark Contrast Breaks:** Instead of monotonic dark boxes, the Home page alternates deep **Polar Night (`#0D121A` / `#11161F`)** architectural telemetry bands with crisp **Drafting Paper (`#F2F5F8` / `#FFFFFF`)** inspection bands.
+- **Drafting Grid & Framing:** Hairline `1px` borders, subtle `24px` blueprint dot-grid surfaces on engineering bands, corner coordinate markers, and calibrated mode colors (`BUILD` `#A3BE8C` / `#15803D`, `PLAN` `#EBCB8B` / `#A16207`, `SHELL` `#D08770` / `#C2410C`).
+- **Reading Pages (`/docs`, `/reference`, `/troubleshooting`):** Stay strictly in calm Polar Night dark with high contrast and zero distracting scroll choreography so documentation remains effortless to scan.
 
-- **Hero & Marketing pages (`/`, `/features`, `/install`, `/contribute`):** High-contrast Polar Night slate canvas, structured hairline grids, left-aligned scannable typography, and the real 16:9 demo video (`demo-openagent.mp4`) anchored alongside the one-line `npx` command.
-- **Reading pages (`/docs`, `/reference`, `/troubleshooting`):** Three-column documentation layout (`left section nav` / `68ch article measure` / `right On This Page TOC`) on desktop, collapsing cleanly to an accessible drawer/dropdown and single-column flow on mobile.
+## 2. Reference Findings (Studied via `awwwards-mcp` + `rea`)
+- **`cerebrium.ai` (SOTD + Dev Award, Astro + Three/WebGL + Lenis):** Demonstrated dark-to-light band contrast (`#101421` vs `#EEF2F5`), a `sticky` left capability rail paired with scrolling interactive UI vignettes on the right, and subtle blinking dot-matrix telemetry (`200ms`, `cubic-bezier(0.645, 0.045, 0.355, 1)`).
+- **`sstr.tech/en/` (SOTD + Dev Award, Astro + GSAP ScrollTrigger + Lenis):** Demonstrated modular hairline grid cells, alternating `#18191B` dark telemetry vs `#EFF0F1` drafting paper, `expo.out` (`cubic-bezier(0.19, 1, 0.22, 1)`) / `power2.out` arrivals (`340ms–780ms`), and `//` technical markers.
+- **`heronaiapp.com`:** Blocked by Cloudflare Turnstile (`HTTP 403` / "Verify you are human"), so no uninspected layout or motion claims were copied from it.
 
-## 2. Color & Contrast
-Grounded in OpenAgent's `nord` palette (`docs/DESIGN_SYSTEM.md`) and `ui-ux-pro-max` Developer Tool / Open Source palettes (`colors.csv` #81, #163, #181), avoiding pure `#000000` OLED smear and bright neon:
+## 3. Typography & Color
+- **Fonts:** `IBM Plex Sans` (`--font-sans`, weights 400–700) + `JetBrains Mono` (`--font-mono`, weights 400–600).
+- **Dark Surface Tokens:** `--background: #0d121a`, `--card: #141b26`, `--foreground: #eceff4`, `--muted-foreground: #9fb0c7`, `--primary: #88c0d0`.
+- **Light Band Tokens (`surface-paper`):** `#f2f5f8` ground, `#ffffff` elevated panes, `#0f172a` ink, `#475569` muted ink, `#0369a1` frost primary, `#dcfce7`/`#15803d` & `#fee2e2`/`#b91c1c` diff tokens (per `docs/DESIGN_SYSTEM.md` Light Theme).
 
-- **Canvas (`--background`):** `#11161F` (deep Polar Night slate, harmonized with `#14181F` in `demo-openagent.mp4`)
-- **Elevated Surface (`--card`):** `#18202C` (Polar Night elevated panel)
-- **Muted / Code Surface (`--muted`):** `#1F2937` (code headers, secondary panels, user turn blocks)
-- **Primary Ink (`--foreground`):** `#ECEFF4` (Snow Storm, ~14.5:1 contrast on `#11161F`)
-- **Muted Ink (`--muted-foreground`):** `#9FB0C7` (Frost-tinted slate, ~7.6:1 contrast on `#11161F`)
-- **Primary Accent (`--primary`):** `#88C0D0` (Nord Frost cyan, `#11161F` foreground ~9.2:1 contrast)
-- **Semantic Mode Signals:**
-  - `BUILD` / Success: `#A3BE8C` (Aurora green)
-  - `PLAN` / Caution: `#EBCB8B` (Aurora yellow)
-  - `SHELL` / Copper: `#D08770` (Aurora orange)
-  - Destructive / Error: `#E06C75` / `#BF616A` (Aurora red, high-contrast tuned)
-- **Hairline Borders (`--border`):** `rgba(216, 222, 233, 0.12)`
+## 4. Motion Inventory (`motion/react` v15, `<MotionConfig reducedMotion="user">`)
 
-## 3. Typography
-From `ui-ux-pro-max` Pairing #9 (**Developer Mono + Sans**):
+| Element | Trigger | Properties | Duration & Easing | Notes |
+|---|---|---|---|---|
+| Top header scroll bar | `useScroll` + `useSpring` | `scaleX` | `stiffness: 140, damping: 28` | GPU-composited hairline progress |
+| Hero headline, actions & video | Mount | `opacity`, `y` (14 -> 0) | `550ms`, `[0.16, 1, 0.3, 1]` | Stagger `60ms`, immediate readable fallback |
+| Hero telemetry grid nodes | Ambient (in-view only) | `opacity`, `scale` | `2.4s–3.6s` cycle | Pauses offscreen & under `prefers-reduced-motion` |
+| Hero video bezel | `useScroll` + `useTransform` | `scale` (1 -> 0.975), `y` | Scroll-scrubbed | Disabled when `useReducedMotion()` is true |
+| Coding Loop sticky rail | `useInView` + click | `layoutId` indicator | `260ms`, `[0.16, 1, 0.3, 1]` | Syncs sticky rail with interactive stage vignettes |
+| Diff / Memory / Theme tabs | Click / keyboard | `layoutId` pill + `AnimatePresence` | `200ms–240ms`, `easeOut` | Instant state legibility on dark & light bands |
+| Provider filter grid | Click / keyboard | `layoutId` + `AnimatePresence` | `220ms`, `easeOut` | Filters Cloud / Gateways / Local cleanly |
 
-- **UI & Headings (`--font-sans`):** `IBM Plex Sans` (400, 500, 600, 700) — technical clarity without the overused `Inter` / `Space Grotesk` / `DM Sans` defaults.
-- **Code, Flags, Paths & Shortcuts (`--font-mono`):** `JetBrains Mono` (400, 500, 600) — used strictly for commands, flags, config snippets, file paths, and `<kbd>` chips, never as decorative labels.
-- **Measures & Scale:** Article prose capped at `65ch–72ch`, `16px` base body with `1.6` line-height, balanced multi-line display headings (`text-wrap: balance`), and tabular numerals (`tabular-nums`) for columns and limits.
-
-## 4. Components & Architecture
-- **Installed shadcn/ui (`base-nova`):** Reused `Button` (using Base UI's `render` prop with `next/link` so links stay semantic `<a>` elements), `Badge`, `Separator`, and `Accordion`.
-- **Custom shared primitives (`components/site/`):**
-  - `SiteHeader` + `MobileMenu` (keyboard-accessible drawer with focus return and Escape close)
-  - `SiteFooter` (exact 3-column link structure from `docs/WEBSITE_PLAN.md`)
-  - `CodeBlock` + `CopyButton` (correct shell label badge `bash`/`powershell`/`toml`, accessible copy confirmation)
-  - `ModeSafetyPreview` (interactive `BUILD` / `PLAN` / `SHELL` mode switcher on `/` showing how OpenAgent's frame & permissions change)
-  - `DocsShell` + `OnThisPageToc` (sticky section sidebar + right TOC on `/docs` and `/reference`)
-- **Added dependencies:** None beyond what was already installed (`next`, `react`, `motion`, `@base-ui/react`, `lucide-react`, `tailwindcss`).
-
-## 5. Motion Choices
-- **Global Wrapper:** `<MotionConfig reducedMotion="user">` at the app shell so all `motion/react` transitions automatically respect `prefers-reduced-motion`.
-- **Purposeful Motion Only:**
-  - `layoutId` spring indicator on the interactive Mode preview tabs — answers user input directly.
-  - Crisp `150ms–200ms` CSS transitions on interactive links, buttons, and copy-state feedback.
-  - Hero `demo-openagent.mp4` plays real product footage with `muted`, `loop`, `playsInline`, `controls`, `preload="metadata"`, and `poster="/demo-poster.jpg"`.
-
-## 6. What Was Rejected & Why
-- **Cyberpunk / Matrix Green (`#00FF41` on `#000`):** Fatiguing on documentation pages and misaligned with OpenAgent's calm Nordic Instrument identity.
-- **Aurora / Gradient Mesh / Glassmorphism / Gradient Text:** Adds visual noise and hurts contrast over dense config and reference tables.
-- **Neubrutalism / Claymorphism / Bento-everything:** Uniform rounded card grids and toy-like shadows dilute trust in a safety-first coding tool.
-- **Eyebrow labels above headings & `01/02/03` decorative numbers:** Cut per `impeccable` craft-floor rules; headings carry their own hierarchy.
-- **Scattered `BlurFade` scroll animations & fake typing `Terminal` in the hero:** Replaced fake typing in the hero with the real `demo-openagent.mp4` video, and kept sections immediately visible with zero scroll-reveal opacity delays.
-- **Motion MCP Server:** Not connected in the current Antigravity MCP runtime (configured only in `apps/website/.mcp.json`), so `motion/react` v15 APIs (`MotionConfig`, `motion`, `AnimatePresence`, `layoutId`) were verified directly from installed package types and `motion.dev/docs`.
+## 5. Performance & Accessibility Guardrails
+- No `blur` transitions, no layout-driving property animations (`width`, `height`, `top`, `left`), no invisible-until-scroll traps that break SEO or reduced-motion users.
+- All interactive tabs and controls expose native `role="tablist"` / `role="tab"` / `aria-selected` or button semantics with `>= 44px` or `>= 36px` accessible hit targets and visible `:focus-visible` rings.

@@ -38,19 +38,19 @@
 
 :root {
   color-scheme: dark;
-  --background: #11161f;
+  --background: #0d121a;
   --foreground: #eceff4;
-  --card: #18202c;
+  --card: #141b26;
   --card-foreground: #eceff4;
-  --popover: #1d2635;
+  --popover: #192231;
   --popover-foreground: #eceff4;
   --primary: #88c0d0;
-  --primary-foreground: #0f141d;
-  --secondary: #222c3b;
+  --primary-foreground: #0b1018;
+  --secondary: #1e2838;
   --secondary-foreground: #e5e9f0;
-  --muted: #1b2331;
+  --muted: #18202c;
   --muted-foreground: #9fb0c7;
-  --accent: #243042;
+  --accent: #212c3d;
   --accent-foreground: #eceff4;
   --destructive: #e06c75;
   --border: rgba(216, 222, 233, 0.13);
@@ -105,12 +105,34 @@
   code:not(pre code) {
     font-family: var(--font-mono);
     font-size: 0.875em;
-    background-color: rgba(136, 192, 208, 0.1);
+    background-color: rgba(136, 192, 208, 0.11);
     color: #d8dee9;
     padding: 0.125rem 0.375rem;
     border-radius: 0.3rem;
-    border: 1px solid rgba(216, 222, 233, 0.1);
+    border: 1px solid rgba(216, 222, 233, 0.11);
     overflow-wrap: anywhere;
+  }
+
+  .surface-paper code:not(pre code) {
+    background-color: #e2e8f0;
+    color: #0f172a;
+    border-color: #cbd5e1;
+  }
+
+  .surface-paper .terminal-dark code:not(pre code) {
+    background-color: rgba(136, 192, 208, 0.11);
+    color: #d8dee9;
+    border-color: rgba(216, 222, 233, 0.11);
+  }
+
+  .surface-paper :focus-visible {
+    outline: 2px solid #0369a1;
+    outline-offset: 2px;
+  }
+
+  .surface-paper .terminal-dark :focus-visible {
+    outline: 2px solid #88c0d0;
+    outline-offset: 2px;
   }
 
   kbd {
@@ -125,6 +147,24 @@
     padding: 0.15rem 0.4rem;
     white-space: nowrap;
   }
+}
+
+.bg-drafting-dark {
+  background-color: #0b1018;
+  background-image: radial-gradient(
+    rgba(136, 192, 208, 0.16) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+.bg-drafting-paper {
+  background-color: #f2f5f8;
+  background-image: radial-gradient(
+    rgba(15, 23, 42, 0.11) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
 }
 
 .tabular-nums {

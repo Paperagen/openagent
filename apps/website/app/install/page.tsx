@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/site/callout";
 import { CodeBlock } from "@/components/site/code-block";
+import { InstallMethodSwitcher } from "@/components/site/install-method-switcher";
 import { SITE_LINKS } from "@/lib/site-data";
 import { cn } from "cn";
 
@@ -59,6 +60,8 @@ export default function InstallPage() {
             </li>
           </ul>
         </div>
+
+        <InstallMethodSwitcher />
 
         <nav
           aria-label="Install methods"

@@ -5,6 +5,7 @@ import { Terminal as TerminalIcon } from "lucide-react";
 
 export function HeroVideo() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const initializedRef = useRef(false);
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
@@ -89,6 +90,17 @@ export function HeroVideo() {
             controls
             preload="metadata"
             aria-label="OpenAgent terminal session demo showing exploration, diffs, and mode switching"
+            onLoadedMetadata={(e) => {
+              const video = e.currentTarget;
+              if (
+                !initializedRef.current &&
+                Number.isFinite(video.duration) &&
+                video.duration > 5
+              ) {
+                initializedRef.current = true;
+                video.currentTime = 4.2;
+              }
+            }}
             onError={() => setHasError(true)}
           />
         </div>
