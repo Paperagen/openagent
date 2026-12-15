@@ -51,6 +51,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify": "npm run typecheck && npm test && npm run build",
+    "dev:website": "npm --prefix apps/website run dev",
+    "build:website": "npm --prefix apps/website run build",
+    "lint:website": "npm --prefix apps/website run lint",
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
@@ -66,6 +69,7 @@
     "ink": "^8.0.0",
     "marked": "^18.4.1",
     "marked-terminal": "^8.0.1",
+    "motion": "^15.0.3",
     "openai": "^7.71.0",
     "react": "^19.3.1",
     "string-width": "^8.1.0",
