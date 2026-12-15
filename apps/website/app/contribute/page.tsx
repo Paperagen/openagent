@@ -81,11 +81,11 @@ export default function ContributePage() {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-accent/50"
+                className="group flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-link/50 hover:bg-accent/50"
               >
-                <span className="group-hover:text-primary">{item.label}</span>
+                <span className="group-hover:text-link">{item.label}</span>
                 <ArrowUpRight
-                  className="size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+                  className="size-4 shrink-0 text-muted-foreground group-hover:text-link"
                   aria-hidden="true"
                 />
               </a>

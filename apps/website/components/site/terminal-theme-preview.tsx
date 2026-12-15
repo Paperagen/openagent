@@ -138,7 +138,7 @@ export function TerminalThemePreview() {
   return (
     <section
       aria-labelledby="terminal-ui-heading"
-      className="bg-drafting-dark border-b border-border"
+      className="bg-drafting-alt border-b border-border"
     >
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
@@ -158,7 +158,7 @@ export function TerminalThemePreview() {
               {TERMINAL_FEATURES.map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
                   <span
-                    className="mt-2 size-1.5 shrink-0 rounded-full bg-primary"
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-link"
                     aria-hidden="true"
                   />
                   <span>{item}</span>
@@ -169,7 +169,7 @@ export function TerminalThemePreview() {
             <div className="mt-6">
               <Link
                 href="/features"
-                className="inline-flex min-h-10 items-center gap-1.5 font-mono text-sm font-semibold text-primary transition-colors hover:text-foreground"
+                className="inline-flex min-h-10 items-center gap-1.5 font-mono text-sm font-semibold text-link transition-colors hover:text-foreground"
               >
                 <span>Explore all features</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -178,12 +178,12 @@ export function TerminalThemePreview() {
           </div>
 
           <div className="lg:col-span-7">
-            <div className="rounded-xl border border-border bg-[#11161f] p-4 shadow-xl sm:p-5">
+            <div className="rounded-xl border border-border bg-card p-4 shadow-lg sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div
                   role="tablist"
                   aria-label="OpenAgent terminal theme and fallback previews"
-                  className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-[#0b1018] p-1"
+                  className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-surface-elevated p-1"
                 >
                   {THEME_PRESETS.map((theme) => {
                     const isSelected = theme.id === selected;
@@ -208,7 +208,7 @@ export function TerminalThemePreview() {
                               duration: 0.2,
                               ease: [0.16, 1, 0.3, 1],
                             }}
-                            className="absolute inset-0 rounded-md bg-secondary"
+                            className="absolute inset-0 rounded-md border border-border bg-card shadow-xs"
                             aria-hidden="true"
                           />
                         ) : null}

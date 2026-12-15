@@ -201,7 +201,7 @@ export default function FeaturesPage() {
             <a
               key={section.id}
               href={`#${section.id}`}
-              className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+              className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-link/50 hover:text-link"
             >
               {section.title}
             </a>
@@ -227,7 +227,7 @@ export default function FeaturesPage() {
                 <div className="pt-1">
                   <Link
                     href={section.refLink.href}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline"
                   >
                     <span>{section.refLink.label}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -241,7 +241,7 @@ export default function FeaturesPage() {
                     <div className="overflow-x-auto rounded-xl border border-border bg-card">
                       <table className="w-full border-collapse text-left text-sm">
                         <thead>
-                          <tr className="border-b border-border bg-[#151c27]">
+                          <tr className="border-b border-border bg-surface-table-head">
                             <th
                               scope="col"
                               className="px-4 py-3 font-semibold text-foreground"

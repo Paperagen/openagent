@@ -8,6 +8,7 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import { cn } from "cn";
 import { NAV_ITEMS, SITE_LINKS } from "@/lib/site-data";
 import { BrandMark } from "@/components/site/brand-mark";
+import { ThemeSwitch } from "@/components/site/theme-switch";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -66,11 +67,11 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-[#0b1018]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border bg-[var(--header-bg)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="inline-flex min-h-10 items-center gap-2.5 rounded-md px-1 font-semibold tracking-tight text-foreground transition-colors hover:text-primary"
+          className="inline-flex min-h-10 items-center gap-2.5 rounded-md px-1 font-semibold tracking-tight text-foreground transition-colors hover:text-link"
         >
           <BrandMark />
           <span className="text-[17px]">OpenAgent</span>
@@ -90,7 +91,7 @@ export function SiteHeader() {
                     className={cn(
                       "inline-flex min-h-9 items-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150",
                       active
-                        ? "bg-accent text-primary"
+                        ? "bg-accent text-link"
                         : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                     )}
                   >
@@ -102,12 +103,13 @@ export function SiteHeader() {
           </ul>
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
+          <ThemeSwitch />
           <a
             href={SITE_LINKS.github}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-accent"
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-ring/50 hover:bg-accent"
           >
             <span>GitHub</span>
             <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
@@ -116,28 +118,31 @@ export function SiteHeader() {
             href={SITE_LINKS.npm}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-accent"
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-ring/50 hover:bg-accent"
           >
             <span>npm</span>
             <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
           </a>
         </div>
 
-        <button
-          ref={toggleBtnRef}
-          type="button"
-          onClick={() => setMenuOpen((prev) => !prev)}
-          aria-expanded={menuOpen}
-          aria-controls="mobile-nav-drawer"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent md:hidden"
-        >
-          {menuOpen ? (
-            <X className="size-5" aria-hidden="true" />
-          ) : (
-            <Menu className="size-5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeSwitch />
+          <button
+            ref={toggleBtnRef}
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent"
+          >
+            {menuOpen ? (
+              <X className="size-5" aria-hidden="true" />
+            ) : (
+              <Menu className="size-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Hairline scroll telemetry indicator */}
@@ -145,7 +150,7 @@ export function SiteHeader() {
         <motion.div
           aria-hidden="true"
           style={{ scaleX: smoothProgress, transformOrigin: "0%" }}
-          className="pointer-events-none h-[2px] w-full bg-primary/80"
+          className="pointer-events-none h-[2px] w-full bg-link"
         />
       ) : null}
 
@@ -156,7 +161,7 @@ export function SiteHeader() {
           role="dialog"
           aria-modal="true"
           aria-label="Site navigation"
-          className="border-t border-border bg-[#0f1520] px-4 py-4 md:hidden"
+          className="border-t border-border bg-background px-4 py-4 md:hidden"
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">
@@ -186,7 +191,7 @@ export function SiteHeader() {
                       className={cn(
                         "flex min-h-11 items-center rounded-lg px-3 py-2 text-base font-medium transition-colors",
                         active
-                          ? "bg-accent text-primary"
+                          ? "bg-accent text-link"
                           : "text-foreground hover:bg-accent/70"
                       )}
                     >
@@ -203,7 +208,7 @@ export function SiteHeader() {
                   className={cn(
                     "flex min-h-11 items-center rounded-lg px-3 py-2 text-base font-medium transition-colors",
                     pathname === "/contribute"
-                      ? "bg-accent text-primary"
+                      ? "bg-accent text-link"
                       : "text-foreground hover:bg-accent/70"
                   )}
                 >

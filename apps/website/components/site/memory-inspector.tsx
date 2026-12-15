@@ -73,7 +73,7 @@ export function MemoryInspector() {
     MEMORY_LAYERS.find((item) => item.id === selectedId) ?? MEMORY_LAYERS[0]!;
 
   return (
-    <section className="bg-drafting-dark border-b border-border">
+    <section className="bg-drafting-grid border-b border-border">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[0.95fr_1.15fr] lg:items-start lg:gap-12">
           <div className="space-y-5">
@@ -104,7 +104,7 @@ export function MemoryInspector() {
             <div className="pt-1">
               <Link
                 href="/docs#memory"
-                className="inline-flex min-h-10 items-center gap-1.5 font-mono text-sm font-semibold text-primary transition-colors hover:text-foreground"
+                className="inline-flex min-h-10 items-center gap-1.5 font-mono text-sm font-semibold text-link transition-colors hover:text-foreground"
               >
                 <span>Read the memory guide</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -112,12 +112,12 @@ export function MemoryInspector() {
             </div>
           </div>
 
-          <div className="min-w-0 rounded-xl border border-border bg-[#111722] p-4 sm:p-5">
+          <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
             {/* Layer selector tabs */}
             <div
               role="tablist"
               aria-label="OpenAgent memory stores"
-              className="grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-[#0b1018] p-1 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-surface-elevated p-1 sm:grid-cols-4"
             >
               {MEMORY_LAYERS.map((layer) => {
                 const isSelected = layer.id === selectedId;
@@ -141,7 +141,7 @@ export function MemoryInspector() {
                       <motion.span
                         layoutId="memory-layer-tab"
                         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute inset-0 rounded-md border border-primary/35 bg-secondary"
+                        className="absolute inset-0 rounded-md border border-link/40 bg-card shadow-xs"
                         aria-hidden="true"
                       />
                     ) : null}
@@ -167,7 +167,7 @@ export function MemoryInspector() {
                 className="mt-4 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                  <div className="flex items-center gap-2 font-mono text-xs text-primary">
+                  <div className="flex items-center gap-2 font-mono text-xs text-link">
                     <Database className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="break-all">{active.path}</span>
                   </div>
@@ -181,11 +181,11 @@ export function MemoryInspector() {
                   {active.summary}
                 </p>
 
-                <div className="overflow-hidden rounded-lg border border-border bg-[#0b1018]">
-                  <div className="border-b border-border bg-[#131b28] px-3.5 py-2 font-mono text-[11px] text-muted-foreground">
+                <div className="terminal-dark overflow-hidden rounded-lg border border-border bg-[#0d0d0d]">
+                  <div className="border-b border-border bg-[#121212] px-3.5 py-2 font-mono text-[11px] text-muted-foreground">
                     {active.sampleTitle}
                   </div>
-                  <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#e5e9f0] sm:text-[13px]">
+                  <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#f4f4f6] sm:text-[13px]">
                     <code>{active.sampleBody}</code>
                   </pre>
                 </div>
@@ -195,7 +195,7 @@ export function MemoryInspector() {
                     Commands: <code>/memory</code> · <code>/forget</code> ·{" "}
                     <code>/sessions</code> · <code>/resume</code>
                   </span>
-                  <span className="font-mono text-[11px] text-primary">
+                  <span className="font-mono text-[11px] text-link">
                     Frozen snapshot at start
                   </span>
                 </div>

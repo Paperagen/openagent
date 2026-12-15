@@ -62,12 +62,12 @@ export function InstallMethodSwitcher() {
   const active = METHODS.find((m) => m.id === selected) ?? METHODS[0]!;
 
   return (
-    <div className="mt-6 rounded-2xl border border-border bg-[#11161f] p-4 sm:p-5">
+    <div className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
         <div
           role="tablist"
           aria-label="Quick install method selector"
-          className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-[#0b1018] p-1"
+          className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-surface-elevated p-1"
         >
           {METHODS.map((method) => {
             const isSelected = method.id === selected;
@@ -89,7 +89,7 @@ export function InstallMethodSwitcher() {
                   <motion.span
                     layoutId="install-method-pill"
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute inset-0 rounded-md bg-secondary"
+                    className="absolute inset-0 rounded-md border border-border bg-card shadow-xs"
                     aria-hidden="true"
                   />
                 ) : null}
@@ -101,7 +101,7 @@ export function InstallMethodSwitcher() {
 
         <a
           href={active.anchor}
-          className="inline-flex min-h-8 items-center gap-1 font-mono text-xs text-primary hover:underline"
+          className="inline-flex min-h-8 items-center gap-1 font-mono text-xs text-link hover:underline"
         >
           <span>Jump to details</span>
           <ArrowDown className="size-3.5" aria-hidden="true" />
@@ -118,8 +118,8 @@ export function InstallMethodSwitcher() {
           className="mt-4 space-y-2.5"
         >
           <p className="text-xs text-muted-foreground">{active.note}</p>
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-[#0b1018] px-3.5 py-2.5">
-            <pre className="min-w-0 overflow-x-auto font-mono text-xs leading-relaxed text-foreground sm:text-sm">
+          <div className="terminal-dark flex items-start justify-between gap-3 rounded-lg border border-border bg-[#07080a] px-3.5 py-2.5">
+            <pre className="min-w-0 overflow-x-auto font-mono text-xs leading-relaxed text-[#f4f4f6] sm:text-sm">
               <code>{active.command}</code>
             </pre>
             <CopyButton

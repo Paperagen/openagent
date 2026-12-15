@@ -28,6 +28,8 @@ export const metadata: Metadata = {
     "OpenAgent is an open-source AI coding agent for your terminal. It reads, searches, edits, and runs code with persistent memory, safety approvals, and shadow-git undo.",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("openagent-theme");var resolved=(t==="light"||t==="dark")?t:"dark";var root=document.documentElement;root.dataset.theme=resolved;if(resolved==="dark"){root.classList.add("dark");}else{root.classList.remove("dark");}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -36,8 +38,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${ibmPlexSans.variable} ${jetbrainsMono.variable} h-full`}
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${ibmPlexSans.variable} ${jetbrainsMono.variable} dark h-full`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <a
           href="#main-content"

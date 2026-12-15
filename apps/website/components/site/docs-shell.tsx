@@ -96,7 +96,7 @@ export function DocsShell({
                           className={cn(
                             "block rounded-md px-2 py-1 text-sm transition-colors",
                             isActivePage
-                              ? "font-medium text-primary"
+                              ? "font-medium text-link"
                               : "text-muted-foreground hover:text-foreground"
                           )}
                         >
@@ -130,7 +130,7 @@ export function DocsShell({
                 <a
                   key={item.id}
                   href={`#${item.id}`}
-                  className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                  className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-link/50 hover:text-link"
                 >
                   {item.label}
                 </a>
@@ -158,7 +158,7 @@ export function DocsShell({
                       className={cn(
                         "block py-0.5 text-xs leading-relaxed transition-colors",
                         isActive
-                          ? "font-medium text-primary"
+                          ? "font-medium text-link"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >

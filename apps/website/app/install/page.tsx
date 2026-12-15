@@ -71,7 +71,7 @@ export default function InstallPage() {
             <a
               key={item.id}
               href={`#${item.id}`}
-              className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+              className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-link/50 hover:text-link"
             >
               {item.label}
             </a>
@@ -143,7 +143,7 @@ export default function InstallPage() {
               href={SITE_LINKS.releases}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline"
             >
               <span>Latest release on GitHub</span>
               <ArrowUpRight className="size-4" aria-hidden="true" />

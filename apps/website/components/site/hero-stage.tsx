@@ -20,11 +20,11 @@ import { cn } from "cn";
 const EASE_INSTRUMENT = [0.16, 1, 0.3, 1] as const;
 
 const TELEMETRY_NODES = [
-  { left: "54%", top: "14%", delay: 0, duration: 2.8, tone: "bg-primary" },
+  { left: "54%", top: "14%", delay: 0, duration: 2.8, tone: "bg-link" },
   { left: "86%", top: "18%", delay: 0.9, duration: 3.2, tone: "bg-mode-build" },
-  { left: "94%", top: "48%", delay: 0.4, duration: 2.6, tone: "bg-primary" },
+  { left: "94%", top: "48%", delay: 0.4, duration: 2.6, tone: "bg-link" },
   { left: "52%", top: "86%", delay: 1.3, duration: 3.0, tone: "bg-mode-plan" },
-  { left: "78%", top: "88%", delay: 0.6, duration: 2.9, tone: "bg-primary" },
+  { left: "78%", top: "88%", delay: 0.6, duration: 2.9, tone: "bg-link" },
   { left: "92%", top: "80%", delay: 1.6, duration: 3.4, tone: "bg-mode-build" },
 ] as const;
 
@@ -44,7 +44,7 @@ export function HeroStage() {
   return (
     <section
       ref={sectionRef}
-      className="bg-drafting-dark relative overflow-x-clip border-b border-border"
+      className="bg-drafting-grid relative overflow-x-clip border-b border-border"
     >
       {/* Calibrated architectural telemetry nodes (compositor-only opacity/scale, pauses offscreen & reduced-motion) */}
       <div
@@ -88,7 +88,7 @@ export function HeroStage() {
           >
             <Badge
               variant="outline"
-              className="border-primary/40 bg-primary/10 font-mono text-[11px] text-primary"
+              className="border-link/40 bg-[var(--surface-badge-tint)] font-mono text-[11px] text-link"
             >
               Open source · MIT
             </Badge>
@@ -179,19 +179,19 @@ export function HeroStage() {
           {/* Precision corner reticles */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 size-3 border-t-2 border-l-2 border-primary/70"
+            className="pointer-events-none absolute top-0 left-0 size-3 border-t-2 border-l-2 border-link/70"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-0 size-3 border-t-2 border-r-2 border-primary/70"
+            className="pointer-events-none absolute top-0 right-0 size-3 border-t-2 border-r-2 border-link/70"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 size-3 border-b-2 border-l-2 border-primary/70"
+            className="pointer-events-none absolute bottom-0 left-0 size-3 border-b-2 border-l-2 border-link/70"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-0 bottom-0 size-3 border-r-2 border-b-2 border-primary/70"
+            className="pointer-events-none absolute right-0 bottom-0 size-3 border-r-2 border-b-2 border-link/70"
           />
 
           <HeroVideo />

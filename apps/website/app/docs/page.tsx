@@ -97,14 +97,14 @@ export default function DocsPage() {
             <Link
               key={card.title}
               href={card.href}
-              className="group rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50 hover:bg-accent/50"
+              className="group rounded-xl border border-border bg-card p-5 transition-colors hover:border-link/50 hover:bg-accent/50"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-foreground group-hover:text-primary">
+                <h2 className="text-base font-semibold text-foreground group-hover:text-link">
                   {card.title}
                 </h2>
                 <ArrowRight
-                  className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                  className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-link"
                   aria-hidden="true"
                 />
               </div>
@@ -125,7 +125,7 @@ export default function DocsPage() {
         <ol className="space-y-5">
           <li className="space-y-2">
             <p className="text-sm leading-relaxed text-foreground sm:text-base">
-              <span className="mr-2 font-mono font-semibold text-primary">
+              <span className="mr-2 font-mono font-semibold text-link">
                 1.
               </span>
               Install OpenAgent or run <code>npx @anirudhmkdev/openagent</code>.
@@ -134,7 +134,7 @@ export default function DocsPage() {
 
           <li className="space-y-3">
             <p className="text-sm leading-relaxed text-foreground sm:text-base">
-              <span className="mr-2 font-mono font-semibold text-primary">
+              <span className="mr-2 font-mono font-semibold text-link">
                 2.
               </span>
               Set a key or wait for the first-run wizard. Example for Gemini:
@@ -158,7 +158,7 @@ export default function DocsPage() {
 
           <li className="space-y-2">
             <p className="text-sm leading-relaxed text-foreground sm:text-base">
-              <span className="mr-2 font-mono font-semibold text-primary">
+              <span className="mr-2 font-mono font-semibold text-link">
                 3.
               </span>
               Start the app:
@@ -168,7 +168,7 @@ export default function DocsPage() {
 
           <li>
             <p className="text-sm leading-relaxed text-foreground sm:text-base">
-              <span className="mr-2 font-mono font-semibold text-primary">
+              <span className="mr-2 font-mono font-semibold text-link">
                 4.
               </span>
               Type a request. Example: <code>Explain what this project does.</code>
@@ -177,7 +177,7 @@ export default function DocsPage() {
 
           <li>
             <p className="text-sm leading-relaxed text-foreground sm:text-base">
-              <span className="mr-2 font-mono font-semibold text-primary">
+              <span className="mr-2 font-mono font-semibold text-link">
                 5.
               </span>
               Approve or reject edits when asked. Press <kbd>Tab</kbd> to
@@ -187,7 +187,7 @@ export default function DocsPage() {
 
           <li>
             <p className="text-sm leading-relaxed text-foreground sm:text-base">
-              <span className="mr-2 font-mono font-semibold text-primary">
+              <span className="mr-2 font-mono font-semibold text-link">
                 6.
               </span>
               Exit with <code>/exit</code>, or press <kbd>Ctrl+C</kbd> twice.

@@ -53,7 +53,7 @@ export function ReferenceCommandsAndShortcuts({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search e.g. /memory, Tab, Ctrl+X, undo..."
-            className="min-h-11 w-full rounded-lg border border-input bg-[#0d121a] pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground/75 focus:border-primary"
+            className="min-h-11 w-full rounded-lg border border-input bg-card pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground/75 focus:border-ring"
           />
           {query ? (
             <button
@@ -86,7 +86,7 @@ export function ReferenceCommandsAndShortcuts({
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-border bg-[#151c27]">
+                <tr className="border-b border-border bg-surface-table-head">
                   <th
                     scope="col"
                     className="px-4 py-3 font-semibold text-foreground"
@@ -104,7 +104,7 @@ export function ReferenceCommandsAndShortcuts({
               <tbody className="divide-y divide-border">
                 {filteredCommands.map((row) => (
                   <tr key={row.command} className="align-top">
-                    <td className="px-4 py-3 font-mono text-xs text-primary sm:text-[13px] whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono text-xs text-link sm:text-[13px] whitespace-nowrap">
                       {row.command}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
@@ -136,7 +136,7 @@ export function ReferenceCommandsAndShortcuts({
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-border bg-[#151c27]">
+                <tr className="border-b border-border bg-surface-table-head">
                   <th
                     scope="col"
                     className="px-4 py-3 font-semibold text-foreground"

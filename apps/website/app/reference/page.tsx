@@ -69,7 +69,7 @@ export default function ReferencePage() {
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-border bg-[#151c27]">
+              <tr className="border-b border-border bg-surface-table-head">
                 <th
                   scope="col"
                   className="px-4 py-3 font-semibold text-foreground"
@@ -87,7 +87,7 @@ export default function ReferencePage() {
             <tbody className="divide-y divide-border">
               {CLI_FLAGS.map((row) => (
                 <tr key={row.flag} className="align-top">
-                  <td className="px-4 py-3 font-mono text-xs text-primary sm:text-[13px] whitespace-nowrap">
+                  <td className="px-4 py-3 font-mono text-xs text-link sm:text-[13px] whitespace-nowrap">
                     {row.flag}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
@@ -130,7 +130,7 @@ export default function ReferencePage() {
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-border bg-[#151c27]">
+              <tr className="border-b border-border bg-surface-table-head">
                 <th
                   scope="col"
                   className="px-4 py-3 font-semibold text-foreground"
@@ -148,7 +148,7 @@ export default function ReferencePage() {
             <tbody className="divide-y divide-border">
               {ENV_VARS.map((row) => (
                 <tr key={row.name} className="align-top">
-                  <td className="px-4 py-3 font-mono text-xs text-primary sm:text-[13px]">
+                  <td className="px-4 py-3 font-mono text-xs text-link sm:text-[13px]">
                     {row.name}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">

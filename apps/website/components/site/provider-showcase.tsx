@@ -139,7 +139,7 @@ export function ProviderShowcase() {
   return (
     <section
       aria-labelledby="providers-heading"
-      className="border-b border-border bg-[#0d121a]"
+      className="border-b border-border bg-background"
     >
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -160,7 +160,7 @@ export function ProviderShowcase() {
 
           <Link
             href="/docs#providers"
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 font-mono text-sm font-semibold text-primary transition-colors hover:text-foreground"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 font-mono text-sm font-semibold text-link transition-colors hover:text-foreground"
           >
             <span>Configure providers in Docs</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -171,7 +171,7 @@ export function ProviderShowcase() {
           <div
             role="tablist"
             aria-label="Filter supported model providers"
-            className="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-[#11161f] p-1"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-surface-elevated p-1"
           >
             {FILTERS.map((item) => {
               const isSelected = item.id === filter;
@@ -196,7 +196,7 @@ export function ProviderShowcase() {
                         duration: 0.22,
                         ease: [0.16, 1, 0.3, 1],
                       }}
-                      className="absolute inset-0 rounded-lg bg-[#212b3b]"
+                      className="absolute inset-0 rounded-lg border border-border bg-card shadow-xs"
                       aria-hidden="true"
                     />
                   ) : null}
@@ -225,13 +225,13 @@ export function ProviderShowcase() {
             {visible.map((provider) => (
               <div
                 key={provider.name}
-                className="flex flex-col justify-between gap-2.5 bg-[#121823] p-4 transition-colors hover:bg-[#161e2c]"
+                className="flex flex-col justify-between gap-2.5 bg-card p-4 transition-colors hover:bg-muted"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-foreground">
                     {provider.name}
                   </span>
-                  <span className="rounded border border-border bg-[#0d121a] px-2 py-0.5 font-mono text-[10px] text-primary">
+                  <span className="rounded border border-border bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-link">
                     {provider.transport}
                   </span>
                 </div>

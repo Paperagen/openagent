@@ -14,8 +14,10 @@
 
 ## 3. Typography & Color
 - **Fonts:** `IBM Plex Sans` (`--font-sans`, weights 400–700) + `JetBrains Mono` (`--font-mono`, weights 400–600).
-- **Dark Surface Tokens:** `--background: #0d121a`, `--card: #141b26`, `--foreground: #eceff4`, `--muted-foreground: #9fb0c7`, `--primary: #88c0d0`.
-- **Light Band Tokens (`surface-paper`):** `#f2f5f8` ground, `#ffffff` elevated panes, `#0f172a` ink, `#475569` muted ink, `#0369a1` frost primary, `#dcfce7`/`#15803d` & `#fee2e2`/`#b91c1c` diff tokens (per `docs/DESIGN_SYSTEM.md` Light Theme).
+- **Dark Mode (`data-theme="dark"` — Raycast `getdesign.md/raycast/design-md`):** `--background: #07080a` obsidian canvas, `--surface-alt: #0d0d0d` lifted bands, `--surface-elevated: #101111`, `--card: #0d0d0d`, `--border: #242728`, `--foreground: #f4f4f6`, `--muted-foreground: #9c9c9d`, `--primary: #ffffff` (`#000000` ink on primary CTAs), `--link: #57c1ff`, mode accents `#59d499` / `#ffc533` / `#ff8f5c` / `#ff6161`.
+- **Light Mode (`data-theme="light"` — Cursor `getdesign.md/cursor/design-md`):** `--background: #f7f7f4` warm cream canvas, `--surface-alt: #fafaf7`, `--surface-elevated: #efeee8`, `--card: #ffffff`, `--border: #e6e5e0`, `--foreground: #26251e`, `--muted-foreground: #5a5852`, `--primary: #d04200` (`#ffffff` ink on Cursor Orange CTAs), `--link: #d04200`, mode accents `#1f8a65` / `#9a6700` / `#d04200` / `#cf2d56`.
+- **Embedded Terminal Chrome (`.terminal-dark`):** Scoped obsidian container (`#0d0d0d` / `#121212`) preserving authentic terminal legibility across both Light and Dark site modes.
+- **Theme Switcher:** Scoped Uiverse switch (`Galahhad/strong-squid-82`, MIT) in `SiteHeader` syncing `data-theme`, `.dark`, `localStorage`, and an inline pre-paint init script without FOUC.
 
 ## 4. Motion Inventory (`motion/react` v15, `<MotionConfig reducedMotion="user">`)
 

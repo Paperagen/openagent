@@ -12,8 +12,8 @@ const TONE_MAP: Record<
   }
 > = {
   info: {
-    container: "border-primary/30 bg-primary/[0.07] text-foreground",
-    iconColor: "text-primary",
+    container: "border-link/35 bg-[var(--surface-badge-tint)] text-foreground",
+    iconColor: "text-link",
     Icon: Info,
   },
   build: {

@@ -29,7 +29,7 @@ export default function TroubleshootingPage() {
             <a
               key={item.id}
               href={`#${item.id}`}
-              className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+              className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-link/50 hover:text-link"
             >
               {item.error}
             </a>
@@ -91,14 +91,14 @@ export default function TroubleshootingPage() {
         <div className="flex flex-wrap gap-4">
           <Link
             href="/reference#env-vars"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline"
           >
             <span>Environment variables</span>
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
           <Link
             href="/docs#providers"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline"
           >
             <span>Provider setup</span>
             <ArrowRight className="size-4" aria-hidden="true" />

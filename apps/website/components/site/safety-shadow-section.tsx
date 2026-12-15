@@ -78,29 +78,29 @@ export function SafetyShadowSection() {
   return (
     <section
       aria-labelledby="safety-heading"
-      className="bg-drafting-paper surface-paper border-b border-slate-300/90 text-slate-900"
+      className="bg-drafting-alt border-b border-border"
     >
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-6">
             <h2
               id="safety-heading"
-              className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-4xl"
+              className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl"
             >
               Built for real codebases.
             </h2>
-            <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-700">
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
               Every file edit passes through diff approval, project-root path
               containment, secret redaction, and an isolated shadow-git
               repository you can rewind at any turn.
             </p>
 
             {/* Interactive Shadow-Git Snapshot Track */}
-            <div className="mt-6 rounded-xl border border-slate-300 bg-white p-4 shadow-xs sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                <div className="flex items-center gap-2 font-mono text-xs font-semibold text-slate-900">
+            <div className="mt-6 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                <div className="flex items-center gap-2 font-mono text-xs font-semibold text-foreground">
                   <GitBranch
-                    className="size-3.5 text-[#0369a1]"
+                    className="size-3.5 text-link"
                     aria-hidden="true"
                   />
                   <span>~/.openagent/snapshots/</span>
@@ -113,7 +113,7 @@ export function SafetyShadowSection() {
                       setForkedFrom(null);
                       setCursor((c) => Math.max(0, c - 1));
                     }}
-                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-800 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <RotateCcw className="size-3" aria-hidden="true" />
                     <span>/undo</span>
@@ -125,7 +125,7 @@ export function SafetyShadowSection() {
                       setForkedFrom(null);
                       setCursor((c) => Math.min(SNAPSHOTS.length - 1, c + 1));
                     }}
-                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-800 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <RotateCw className="size-3" aria-hidden="true" />
                     <span>/redo</span>
@@ -133,7 +133,7 @@ export function SafetyShadowSection() {
                   <button
                     type="button"
                     onClick={() => setForkedFrom(cursor)}
-                    className="inline-flex min-h-8 cursor-pointer items-center rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-medium text-[#0369a1] transition-colors hover:border-[#0369a1] hover:bg-sky-50"
+                    className="inline-flex min-h-8 cursor-pointer items-center rounded-md border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[11px] font-medium text-link transition-colors hover:border-link hover:bg-[var(--surface-badge-tint)]"
                   >
                     /fork {cursor}
                   </button>
@@ -159,10 +159,10 @@ export function SafetyShadowSection() {
                       className={cn(
                         "relative flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-lg border px-3 py-2 text-left transition-colors",
                         isCurrent
-                          ? "border-[#0369a1] bg-sky-50/80 text-slate-950"
+                          ? "border-link bg-[var(--surface-badge-tint)] text-foreground"
                           : isApplied
-                            ? "border-slate-300 bg-slate-50 text-slate-800 hover:border-slate-400"
-                            : "border-dashed border-slate-300 bg-white text-slate-500 hover:border-slate-400"
+                            ? "border-border bg-muted text-foreground hover:border-input"
+                            : "border-dashed border-border bg-card text-muted-foreground hover:border-input"
                       )}
                     >
                       {isCurrent ? (
@@ -172,7 +172,7 @@ export function SafetyShadowSection() {
                             duration: 0.22,
                             ease: [0.16, 1, 0.3, 1],
                           }}
-                          className="absolute inset-0 rounded-lg border-2 border-[#0369a1]"
+                          className="absolute inset-0 rounded-lg border-2 border-link"
                           aria-hidden="true"
                         />
                       ) : null}
@@ -194,10 +194,10 @@ export function SafetyShadowSection() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
                   transition={{ duration: 0.16 }}
-                  className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-800"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs text-foreground"
                 >
                   <span>{active.action}</span>
-                  <span className="text-[#0369a1]">
+                  <span className="text-link">
                     {forkedFrom !== null
                       ? `branched conversation from ${active.label}`
                       : active.fileState}
@@ -210,12 +210,12 @@ export function SafetyShadowSection() {
               {SAFETY_CAPABILITIES.map((item) => (
                 <li
                   key={item.title}
-                  className="rounded-lg border border-slate-300/90 bg-white/90 p-3.5"
+                  className="rounded-lg border border-border bg-card p-3.5"
                 >
-                  <p className="text-sm font-semibold text-slate-950">
+                  <p className="text-sm font-semibold text-foreground">
                     {item.title}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                     {item.detail}
                   </p>
                 </li>
@@ -225,7 +225,7 @@ export function SafetyShadowSection() {
             <div className="mt-6">
               <Link
                 href="/docs#safety"
-                className="inline-flex min-h-10 items-center gap-1.5 font-mono text-sm font-semibold text-[#0369a1] transition-colors hover:text-slate-950"
+                className="inline-flex min-h-10 items-center gap-1.5 font-mono text-sm font-semibold text-link transition-colors hover:text-foreground"
               >
                 <span>Read the safety model</span>
                 <ArrowRight className="size-4" aria-hidden="true" />

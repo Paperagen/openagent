@@ -32,7 +32,7 @@ export default function HomePage() {
       <TerminalThemePreview />
 
       {/* 2.7 Get Started Strip */}
-      <section className="bg-[#11161f]">
+      <section className="bg-background">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <div className="flex flex-col justify-between gap-6 rounded-2xl border border-border bg-card p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="space-y-2">

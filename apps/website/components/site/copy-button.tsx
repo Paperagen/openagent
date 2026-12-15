@@ -62,7 +62,7 @@ export function CopyButton({
       onClick={handleCopy}
       aria-label={copied ? "Copied to clipboard" : label}
       className={cn(
-        "inline-flex min-h-8 min-w-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-secondary/80 px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors duration-150 hover:border-primary/50 hover:bg-accent hover:text-foreground",
+        "inline-flex min-h-8 min-w-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-secondary/80 px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors duration-150 hover:border-link/50 hover:bg-accent hover:text-foreground",
         className
       )}
     >

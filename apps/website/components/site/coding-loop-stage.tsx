@@ -105,15 +105,15 @@ export function CodingLoopStage() {
   }
 
   return (
-    <section className="bg-drafting-paper surface-paper border-b border-slate-300/80 text-slate-900">
+    <section className="bg-drafting-alt border-b border-border">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:items-start lg:gap-14">
           {/* Left Sticky Capability Rail */}
           <div className="lg:sticky lg:top-24">
-            <h2 className="text-3xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-4xl">
+            <h2 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
               One agent for the whole coding loop.
             </h2>
-            <p className="mt-3 max-w-md text-base leading-relaxed text-slate-600">
+            <p className="mt-3 max-w-md text-base leading-relaxed text-muted-foreground">
               Parallel exploration, diff-gated writes, bounded shell runs, and
               persistent recall work together inside one terminal session.
             </p>
@@ -134,15 +134,15 @@ export function CodingLoopStage() {
                     className={cn(
                       "relative flex w-full cursor-pointer items-start gap-3.5 rounded-xl border p-3.5 text-left transition-colors",
                       active
-                        ? "border-[#0369a1]/50 bg-white shadow-xs"
-                        : "border-slate-200/80 bg-white/60 hover:border-slate-300 hover:bg-white"
+                        ? "border-link/50 bg-card shadow-xs"
+                        : "border-border bg-card/70 hover:border-input hover:bg-card"
                     )}
                   >
                     {active ? (
                       <motion.span
                         layoutId="coding-loop-rail"
                         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                        className="pointer-events-none absolute inset-0 rounded-xl border-2 border-[#0369a1]"
+                        className="pointer-events-none absolute inset-0 rounded-xl border-2 border-link"
                         aria-hidden="true"
                       />
                     ) : null}
@@ -151,8 +151,8 @@ export function CodingLoopStage() {
                       className={cn(
                         "relative z-10 mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors",
                         active
-                          ? "border-[#0369a1]/30 bg-[#0369a1]/10 text-[#0369a1]"
-                          : "border-slate-300 bg-white text-slate-500"
+                          ? "border-link/35 bg-[var(--surface-badge-tint)] text-link"
+                          : "border-border bg-surface-elevated text-muted-foreground"
                       )}
                     >
                       <Icon className="size-4" aria-hidden="true" />
@@ -162,12 +162,12 @@ export function CodingLoopStage() {
                       <span
                         className={cn(
                           "block text-base font-semibold",
-                          active ? "text-slate-950" : "text-slate-700"
+                          active ? "text-foreground" : "text-secondary-foreground"
                         )}
                       >
                         {stage.title}
                       </span>
-                      <span className="mt-1 block text-sm leading-relaxed text-slate-600">
+                      <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
                         {stage.description}
                       </span>
                     </span>
@@ -185,14 +185,14 @@ export function CodingLoopStage() {
                 stageRefs.current.read = el;
               }}
               data-stage-id="read"
-              className="rounded-xl border border-slate-300 bg-white p-5 shadow-xs sm:p-6"
+              className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-950">
+                  <h3 className="text-lg font-semibold text-foreground">
                     Reads your code.
                   </h3>
-                  <p className="mt-0.5 text-sm text-slate-600">
+                  <p className="mt-0.5 text-sm text-muted-foreground">
                     <code>read_file</code>, <code>list_dir</code>,{" "}
                     <code>glob</code>, <code>grep</code>, and{" "}
                     <code>web_fetch</code> dispatch concurrently.
@@ -201,7 +201,7 @@ export function CodingLoopStage() {
                 <button
                   type="button"
                   onClick={() => setTraceRun((n) => n + 1)}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:border-[#0369a1] hover:bg-slate-100"
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-link hover:bg-accent"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   <span>Replay parallel trace</span>
@@ -221,18 +221,18 @@ export function CodingLoopStage() {
                       delay: call.delay,
                       ease: [0.16, 1, 0.3, 1],
                     }}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted px-3 py-2.5"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="size-2 shrink-0 rounded-full bg-[#0369a1]" />
-                      <span className="font-semibold text-slate-900">
+                      <span className="size-2 shrink-0 rounded-full bg-link" />
+                      <span className="font-semibold text-foreground">
                         {call.tool}
                       </span>
-                      <span className="truncate text-slate-600">
+                      <span className="truncate text-muted-foreground">
                         {call.target}
                       </span>
                     </div>
-                    <span className="shrink-0 text-[#0369a1] tabular-nums">
+                    <span className="shrink-0 text-link tabular-nums">
                       parallel · {call.ms}
                     </span>
                   </motion.div>
@@ -246,30 +246,30 @@ export function CodingLoopStage() {
                 stageRefs.current.edit = el;
               }}
               data-stage-id="edit"
-              className="rounded-xl border border-slate-300 bg-white p-5 shadow-xs sm:p-6"
+              className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-950">
+                  <h3 className="text-lg font-semibold text-foreground">
                     Edits safely.
                   </h3>
-                  <p className="mt-0.5 text-sm text-slate-600">
+                  <p className="mt-0.5 text-sm text-muted-foreground">
                     Pre-edit diff preview + explicit approval + shadow-git
                     snapshot. Bare <kbd>Enter</kbd> never approves.
                   </p>
                 </div>
-                <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-700">
+                <span className="rounded-md border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground">
                   edit_file · src/safety.ts
                 </span>
               </div>
 
-              <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 font-mono text-xs">
-                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-100 px-3 py-2 text-slate-700">
+              <div className="mt-4 overflow-hidden rounded-lg border border-border font-mono text-xs">
+                <div className="flex items-center justify-between border-b border-border bg-surface-elevated px-3 py-2 text-muted-foreground">
                   <span>Unified diff preview</span>
                   <span>~/.openagent/snapshots/</span>
                 </div>
-                <div className="divide-y divide-slate-100 bg-white leading-relaxed">
-                  <div className="flex gap-3 px-3 py-1.5 text-slate-500">
+                <div className="divide-y divide-border/70 bg-card leading-relaxed">
+                  <div className="flex gap-3 px-3 py-1.5 text-muted-foreground">
                     <span className="w-11 shrink-0 whitespace-nowrap select-none tabular-nums">
                       42
                     </span>
@@ -277,7 +277,7 @@ export function CodingLoopStage() {
                       const root = path.resolve(projectRoot);
                     </span>
                   </div>
-                  <div className="flex gap-3 bg-[#fee2e2] px-3 py-1.5 text-[#991b1b]">
+                  <div className="flex gap-3 bg-[var(--diff-del-bg)] px-3 py-1.5 text-[var(--diff-del-fg)]">
                     <span className="w-11 shrink-0 whitespace-nowrap font-semibold select-none tabular-nums">
                       43 -
                     </span>
@@ -285,7 +285,7 @@ export function CodingLoopStage() {
                       return fs.writeFileSync(targetPath, content);
                     </span>
                   </div>
-                  <div className="flex gap-3 bg-[#dcfce7] px-3 py-1.5 text-[#14532d]">
+                  <div className="flex gap-3 bg-[var(--diff-add-bg)] px-3 py-1.5 text-[var(--diff-add-fg)]">
                     <span className="w-11 shrink-0 whitespace-nowrap font-semibold select-none tabular-nums">
                       43 +
                     </span>
@@ -293,7 +293,7 @@ export function CodingLoopStage() {
                       assertInsideProjectRoot(targetPath, root);
                     </span>
                   </div>
-                  <div className="flex gap-3 bg-[#dcfce7] px-3 py-1.5 text-[#14532d]">
+                  <div className="flex gap-3 bg-[var(--diff-add-bg)] px-3 py-1.5 text-[var(--diff-add-fg)]">
                     <span className="w-11 shrink-0 whitespace-nowrap font-semibold select-none tabular-nums">
                       44 +
                     </span>
@@ -312,8 +312,8 @@ export function CodingLoopStage() {
                     className={cn(
                       "inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 py-1 font-mono text-xs font-semibold transition-colors",
                       diffDecision === "approved"
-                        ? "border-[#15803d] bg-[#15803d] text-white"
-                        : "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
+                        ? "border-mode-build bg-[var(--diff-add-bg)] text-[var(--diff-add-fg)]"
+                        : "border-border bg-surface-elevated text-foreground hover:bg-accent"
                     )}
                   >
                     [y]es
@@ -324,8 +324,8 @@ export function CodingLoopStage() {
                     className={cn(
                       "inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 py-1 font-mono text-xs font-semibold transition-colors",
                       diffDecision === "rejected"
-                        ? "border-[#b91c1c] bg-[#b91c1c] text-white"
-                        : "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
+                        ? "border-mode-error bg-[var(--diff-del-bg)] text-[var(--diff-del-fg)]"
+                        : "border-border bg-surface-elevated text-foreground hover:bg-accent"
                     )}
                   >
                     [r]eject with feedback
@@ -334,7 +334,7 @@ export function CodingLoopStage() {
                     <button
                       type="button"
                       onClick={() => setDiffDecision("pending")}
-                      className="inline-flex min-h-9 cursor-pointer items-center rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      className="inline-flex min-h-9 cursor-pointer items-center rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                     >
                       Reset
                     </button>
@@ -351,10 +351,10 @@ export function CodingLoopStage() {
                     className={cn(
                       "font-mono text-xs font-medium",
                       diffDecision === "approved"
-                        ? "text-[#15803d]"
+                        ? "text-mode-build"
                         : diffDecision === "rejected"
-                          ? "text-[#b91c1c]"
-                          : "text-slate-600"
+                          ? "text-mode-error"
+                          : "text-muted-foreground"
                     )}
                   >
                     {diffDecision === "approved"
@@ -373,14 +373,14 @@ export function CodingLoopStage() {
                 stageRefs.current.run = el;
               }}
               data-stage-id="run"
-              className="rounded-xl border border-slate-300 bg-white p-5 shadow-xs sm:p-6"
+              className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-950">
+                  <h3 className="text-lg font-semibold text-foreground">
                     Runs commands.
                   </h3>
-                  <p className="mt-0.5 text-sm text-slate-600">
+                  <p className="mt-0.5 text-sm text-muted-foreground">
                     Sequential <code>bash</code> tool with timeouts, output
                     truncation, dangerous-command guard, and secret redaction.
                   </p>
@@ -388,16 +388,16 @@ export function CodingLoopStage() {
                 <button
                   type="button"
                   onClick={() => setShellRan((prev) => !prev)}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:border-[#c2410c] hover:bg-slate-100"
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-mode-shell hover:bg-accent"
                 >
-                  <Play className="size-3.5 text-[#c2410c]" aria-hidden="true" />
+                  <Play className="size-3.5 text-mode-shell" aria-hidden="true" />
                   <span>{shellRan ? "Reset output" : "Simulate !npm test"}</span>
                 </button>
               </div>
 
-              <div className="terminal-dark mt-4 rounded-lg border border-slate-800 bg-[#11161f] p-4 font-mono text-xs text-[#e5e9f0]">
-                <p className="text-[#d08770]">SHELL · !npm test</p>
-                <p className="mt-2 text-[#a3be8c]">
+              <div className="terminal-dark mt-4 rounded-lg border border-border bg-[#0d0d0d] p-4 font-mono text-xs text-[#f4f4f6]">
+                <p className="text-[#ff8f5c]">SHELL · !npm test</p>
+                <p className="mt-2 text-[#59d499]">
                   ✓ 15 test files · 99 tests passed (mock LLM + Ink TUI)
                 </p>
                 {shellRan ? (
@@ -405,7 +405,7 @@ export function CodingLoopStage() {
                     initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2 }}
-                    className="mt-2 space-y-1 border-t border-white/10 pt-2 text-[#9fb0c7]"
+                    className="mt-2 space-y-1 border-t border-white/10 pt-2 text-[#9c9c9d]"
                   >
                     <p>
                       [secret-guard] GEMINI_API_KEY=&quot;***redacted***&quot;
@@ -424,13 +424,13 @@ export function CodingLoopStage() {
                 stageRefs.current.remember = el;
               }}
               data-stage-id="remember"
-              className="rounded-xl border border-slate-300 bg-white p-5 shadow-xs sm:p-6"
+              className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
             >
-              <div className="border-b border-slate-200 pb-4">
-                <h3 className="text-lg font-semibold text-slate-950">
+              <div className="border-b border-border pb-4">
+                <h3 className="text-lg font-semibold text-foreground">
                   Remembers.
                 </h3>
-                <p className="mt-0.5 text-sm text-slate-600">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   Session-start frozen snapshot loads preferences, reusable
                   lessons, and your Last Session Summary.
                 </p>
@@ -453,16 +453,18 @@ export function CodingLoopStage() {
                 ].map((item) => (
                   <div
                     key={item.file}
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-3"
+                    className="rounded-lg border border-border bg-muted p-3"
                   >
-                    <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-900">
+                    <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
                       <Check
-                        className="size-3.5 text-[#15803d]"
+                        className="size-3.5 text-mode-build"
                         aria-hidden="true"
                       />
                       <span>{item.file}</span>
                     </div>
-                    <p className="mt-1 text-xs text-slate-600">{item.note}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {item.note}
+                    </p>
                   </div>
                 ))}
               </div>

@@ -19,14 +19,14 @@ export function BrandMark({ className }: { className?: string }) {
       />
       <path
         d="M7.5 9.25L10.75 12L7.5 14.75"
-        stroke="#88C0D0"
+        stroke="var(--link)"
         strokeWidth="1.9"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M12.5 14.75H16.5"
-        stroke="#A3BE8C"
+        stroke="var(--mode-build)"
         strokeWidth="1.9"
         strokeLinecap="round"
       />

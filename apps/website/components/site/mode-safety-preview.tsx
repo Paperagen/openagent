@@ -74,12 +74,12 @@ export function ModeSafetyPreview() {
   const active = MODES.find((m) => m.id === selected) ?? MODES[0]!;
 
   return (
-    <div className="terminal-dark rounded-xl border border-[#2a3444] bg-[#11161f] p-5 text-[#eceff4] shadow-xl sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#253041] pb-4">
+    <div className="terminal-dark rounded-xl border border-border bg-[#0d0d0d] p-5 text-[#f4f4f6] shadow-lg sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div
           role="tablist"
           aria-label="OpenAgent safety modes"
-          className="inline-flex rounded-lg border border-[#263142] bg-[#0b1018] p-1"
+          className="inline-flex rounded-lg border border-border bg-[#07080a] p-1"
         >
           {MODES.map((mode) => {
             const isSelected = mode.id === selected;
@@ -95,15 +95,15 @@ export function ModeSafetyPreview() {
                 className={cn(
                   "relative min-h-9 cursor-pointer rounded-md px-3 py-1.5 font-mono text-xs font-semibold transition-colors",
                   isSelected
-                    ? "text-[#eceff4]"
-                    : "text-[#9fb0c7] hover:text-[#eceff4]"
+                    ? "text-[#f4f4f6]"
+                    : "text-[#9c9c9d] hover:text-[#f4f4f6]"
                 )}
               >
                 {isSelected ? (
                   <motion.span
                     layoutId="safety-mode-tab"
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute inset-0 rounded-md bg-[#1e2838]"
+                    className="absolute inset-0 rounded-md bg-[#18191a]"
                     aria-hidden="true"
                   />
                 ) : null}
@@ -129,26 +129,26 @@ export function ModeSafetyPreview() {
         aria-labelledby={`mode-tab-${active.id}`}
         className="mt-5 space-y-4"
       >
-        <p className="text-sm leading-relaxed text-[#b4c2d4]">
+        <p className="text-sm leading-relaxed text-[#cdcdcd]">
           {active.summary}
         </p>
 
         <div
           className={cn(
-            "rounded-lg border bg-[#0b1018] p-3.5 font-mono text-xs sm:text-[13px]",
+            "rounded-lg border bg-[#07080a] p-3.5 font-mono text-xs sm:text-[13px]",
             active.accentBorder
           )}
         >
           <p className={cn("text-[11px] font-medium", active.accentText)}>
             {active.promptHint}
           </p>
-          <p className="mt-1.5 text-[#eceff4]">
+          <p className="mt-1.5 text-[#f4f4f6]">
             <span className={cn("mr-2", active.accentText)}>&gt;</span>
             {active.promptCommand}
           </p>
         </div>
 
-        <ul className="space-y-2 text-sm text-[#c7d2e0]">
+        <ul className="space-y-2 text-sm text-[#d3d3d4]">
           {active.behavior.map((item) => (
             <li key={item} className="flex items-start gap-2.5">
               <span

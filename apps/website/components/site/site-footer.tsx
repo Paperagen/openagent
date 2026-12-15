@@ -4,13 +4,13 @@ import { BrandMark } from "@/components/site/brand-mark";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-[#0d121a]">
+    <footer className="border-t border-border bg-surface-alt">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-[1.35fr_1fr_1fr_1fr]">
           <div className="space-y-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-2.5 font-semibold tracking-tight text-foreground hover:text-primary"
+              className="inline-flex items-center gap-2.5 font-semibold tracking-tight text-foreground hover:text-link"
             >
               <BrandMark />
               <span>OpenAgent</span>

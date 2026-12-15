@@ -54,10 +54,10 @@ export function HeroVideo() {
   }, [hasError]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-[#14181f]">
-      <div className="flex items-center justify-between border-b border-border bg-[#171e29] px-4 py-2.5">
+    <div className="terminal-dark overflow-hidden rounded-xl border border-border bg-[#0d0d0d] shadow-lg">
+      <div className="flex items-center justify-between border-b border-border bg-[#121212] px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <TerminalIcon className="size-3.5 text-primary" aria-hidden="true" />
+          <TerminalIcon className="size-3.5 text-link" aria-hidden="true" />
           <span className="font-mono">openagent --approval suggest</span>
         </div>
         <span className="font-mono text-[11px] text-mode-build">
