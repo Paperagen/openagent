@@ -8,6 +8,8 @@
 
 Open-source, terminal-based AI coding agent built with **TypeScript + React 19 + Ink 8** (for **npm / npx** via Node.js `>=22` and standalone binaries via `bun build --compile`), featuring **Hermes-Agent-style persistent memory** across sessions and projects and powered by the **Google Gemini Interactions API** (`@google/genai`), **Anthropic**, or any OpenAI-compatible endpoint (Ollama, OpenRouter, OpenAI, LM Studio).
 
+**Website & Docs:** [openagent-sable.vercel.app](https://openagent-sable.vercel.app)
+
 ---
 
 ## Features
