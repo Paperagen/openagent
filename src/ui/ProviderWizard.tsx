@@ -87,6 +87,11 @@ function presetGroup(descriptor: ProviderDescriptor): "LOCAL" | "DIRECT" | "GATE
   return "GATEWAYS";
 }
 
+/** Truncate to the column width first, then pad: `padEnd` alone never shrinks long values. */
+function padColumn(text: string, width: number): string {
+  return middleTruncate(text, Math.max(5, width)).padEnd(width);
+}
+
 function envKeyFor(descriptor: ProviderDescriptor): { key: string; envVar: string } {
   for (const name of descriptor.envVars) {
     const value = (process.env[name] ?? "").trim();
@@ -694,8 +699,17 @@ export const ProviderWizard: React.FC<ProviderWizardProps> = ({
   if (step.kind === "menu") {
     const winStart = boundWindow(step.selected, profiles.length, 8);
     const visible = profiles.slice(winStart, winStart + 8);
-    const maxModel = Math.max(18, cols - (compact ? 18 : 50));
+    const maxModel = Math.max(18, cols - 18);
     const activeId = loadProfiles().activeProfileId;
+    const profileRow = (profile: ProviderProfile, active: boolean, state: string): string => {
+      if (compact) {
+        return `${active ? glyphs.dot : " "} ${profile.name} · ${middleTruncate(profile.model, maxModel)}`;
+      }
+      const nameCol = 18;
+      const idCol = 14;
+      const modelCol = Math.max(12, cols - 4 - (3 + 1 + 1 + nameCol + 1 + idCol + 1 + 1) - state.length);
+      return `${active ? glyphs.dot : " "} ${padColumn(profile.name, nameCol)} ${padColumn(profile.providerId, idCol)} ${padColumn(profile.model, modelCol)} ${state}`;
+    };
     return panel("Providers", (
       <>
         {profiles.length === 0 ? (
@@ -711,9 +725,7 @@ export const ProviderWizard: React.FC<ProviderWizardProps> = ({
             const state = [active ? "active" : "", descriptor?.transport === "local" ? "local" : ""]
               .filter(Boolean)
               .join(" · ");
-            const row = compact
-              ? `${active ? glyphs.dot : " "} ${profile.name} · ${middleTruncate(profile.model, maxModel)}`
-              : `${active ? glyphs.dot : " "} ${profile.name.padEnd(18)} ${profile.providerId.padEnd(14)} ${middleTruncate(profile.model, maxModel).padEnd(maxModel)} ${state}`;
+            const row = profileRow(profile, active, state);
             return (
               <Box key={profile.id} backgroundColor={current && !noColor ? tokens.menuCurBg : undefined}>
                 <Text
@@ -741,6 +753,11 @@ export const ProviderWizard: React.FC<ProviderWizardProps> = ({
   if (step.kind === "preset") {
     const winStart = boundWindow(step.selected, filteredPresets.length, MODEL_WINDOW);
     const visible = filteredPresets.slice(winStart, winStart + MODEL_WINDOW);
+    const presetRowLabel = (descriptor: ProviderDescriptor): string => {
+      const labelCol = compact ? 14 : 18;
+      const label = padColumn(descriptor.label, labelCol);
+      return compact ? label : `${label} ${padColumn(descriptor.baseUrl, 40)}`;
+    };
     let lastGroup = "";
     return panel("Choose a provider", (
       <>
@@ -781,9 +798,7 @@ export const ProviderWizard: React.FC<ProviderWizardProps> = ({
                       inverse={current && noColor}
                       color={noColor ? undefined : current ? tokens.menuCurFg : undefined}
                     >
-                      {`${current ? " >" : "  "} ${descriptor.label.padEnd(compact ? 14 : 18)}${
-                        compact ? "" : descriptor.baseUrl.padEnd(40)
-                      } ${badge}`}
+                      {`${current ? " >" : "  "} ${presetRowLabel(descriptor)} ${badge}`}
                     </Text>
                   </Box>
                 </React.Fragment>

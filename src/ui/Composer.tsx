@@ -315,22 +315,37 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(
     const badgeText = `[${variant.modeBadge}]`;
     const sep = glyphs.boxVt;
     const innerCols = Math.max(20, cols - 2);
-    const modelBudget = tier === "compact" ? Math.max(10, innerCols - badgeText.length - 18) : cols >= 100 ? 28 : 20;
-    const modelDisp =
-      tier === "compact" || !provider
-        ? middleTruncate(model, modelBudget)
-        : middleTruncate(`${provider} · ${model}`, modelBudget + 8);
-    const projDisp = middleTruncate(projectName, cols >= 100 ? 22 : 14);
-    const hintText = cols >= 100 ? ` ${sep} Tab:mode · ^P:cmd · !:sh` : ` ${sep} Tab · ^P · !`;
+    const compact = tier === "compact";
+    const withCost = !compact && cols >= 100;
+    const modelLabel = provider ? `${provider} · ${model}` : model;
 
-    const midText =
-      tier === "compact"
-        ? ` ${sep} ${tokensText}`
-        : cols >= 100
-          ? ` ${sep} ${tokensText} (${costText}) ${sep} ${projDisp} ${sep} ${approval}`
-          : ` ${sep} ${tokensText} ${sep} ${projDisp}`;
+    // Every field except the model and project names has a fixed width, so the
+    // remaining columns are split between those two before printing. Without
+    // this the badge/tokens/approval tail could push the row past the terminal
+    // edge and Ink would wrap or ellipsize it.
+    const tokensBlock = withCost ? `${tokensText} (${costText})` : tokensText;
+    const fixedLen =
+      badgeText.length + 3 + 3 + tokensBlock.length + (compact ? 0 : 3 + (withCost ? 3 + approval.length : 3));
+    const available = Math.max(14, innerCols - fixedLen);
+    let projBudget = compact
+      ? 0
+      : Math.min(withCost ? 22 : 14, Math.max(0, Math.floor(available * 0.4)));
+    const modelBudget = Math.max(8, available - projBudget);
+    // Prefer showing the whole model id: borrow columns from the project name
+    // (which the composer already displays) rather than ellipsizing the model.
+    if (modelLabel.length > modelBudget) {
+      projBudget -= Math.min(modelLabel.length - modelBudget, Math.max(0, projBudget - 10));
+    }
+    const projDisp = compact ? "" : middleTruncate(projectName, projBudget);
+    const modelDisp = middleTruncate(modelLabel, Math.max(8, available - projDisp.length));
+    const midText = compact
+      ? ` ${sep} ${tokensText}`
+      : withCost
+        ? ` ${sep} ${tokensText} (${costText}) ${sep} ${projDisp} ${sep} ${approval}`
+        : ` ${sep} ${tokensText} ${sep} ${projDisp}`;
+    const hintText = cols >= 100 ? ` ${sep} Tab:mode · ^P:cmd · !:sh` : ` ${sep} Tab · ^P · !`;
     const usedLen = badgeText.length + 3 + modelDisp.length + midText.length;
-    const showHint = tier !== "compact" && usedLen + hintText.length <= innerCols;
+    const showHint = !compact && usedLen + hintText.length <= innerCols;
 
     return (
       <Box

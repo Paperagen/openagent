@@ -237,14 +237,50 @@ export const Banner: React.FC<BannerProps> = React.memo(
     const tier = getBreakpoint(cols);
     const projName = path.basename(config.projectDir) || config.projectDir;
     const innerWidth = Math.max(30, cols - 4);
-    const leftWidth = 34;
-    const rightBudget = Math.max(26, innerWidth - leftWidth - 2);
-
-    const projDisp = middleTruncate(projName, Math.max(10, Math.floor(rightBudget * 0.34)));
-    const modelDisp = middleTruncate(config.model, Math.max(12, Math.floor(rightBudget * 0.48)));
-    const sessionShort = middleTruncate(sessionId, cols >= 100 ? 13 : 8);
     const memVal = memoryLabel ?? "ready";
     const shadowVal = shadowGitLabel ?? "armed";
+
+    // Two-column layout budget. Every row of both columns is measured so the
+    // gutter is reserved before any text is truncated, which keeps the left
+    // and right blocks from colliding on narrow terminals.
+    const GUTTER = 2;
+    const leftStatic = Math.max(
+      `${glyphs.logoTop}  OpenAgent v${APP_VERSION}`.length,
+      `${" ".repeat(glyphs.logoBottom.length + 2)}/help · /init · Tab · ^P`.length,
+    );
+    const leftRowsWidth = (sessionLen: number): number =>
+      Math.max(
+        leftStatic,
+        `${glyphs.logoBottom}  ${config.mode} · ${config.approval} · `.length + sessionLen,
+      );
+    const longRow2 = `Memory ${memVal}  MCP ${mcpCount}  Shadow-Git ${shadowVal}`;
+    const shortRow2 = `Mem ${memVal}  MCP ${mcpCount}  Git ${shadowVal}`;
+    const rightRow3 = `Theme ${tokens.name} · Skills ${skillCount}`;
+    const rightFloor = 31;
+    const denseLayout = { dense: true, session: 4, row2: shortRow2 } as const;
+    const layouts = [
+      { dense: false, session: cols >= 100 ? 13 : 8, row2: longRow2 },
+      { dense: false, session: 6, row2: longRow2 },
+      { dense: true, session: cols >= 100 ? 13 : 8, row2: shortRow2 },
+      { dense: true, session: 6, row2: shortRow2 },
+      denseLayout,
+    ] as const;
+    const layout =
+      layouts.find(
+        (opt) =>
+          leftRowsWidth(opt.session) +
+            GUTTER +
+            Math.max(opt.row2.length, rightRow3.length, rightFloor) <=
+          innerWidth,
+      ) ?? denseLayout;
+    const leftWidth = leftRowsWidth(layout.session);
+    const rightWidth = Math.max(rightFloor, innerWidth - leftWidth - GUTTER);
+    const textBudget = Math.max(10, rightWidth - "Project ".length - "  Model ".length);
+    const projDisp = middleTruncate(projName, Math.max(5, Math.round(textBudget * 0.4)));
+    const modelDisp = middleTruncate(config.model, Math.max(5, textBudget - projDisp.length));
+    const sessionShort = middleTruncate(sessionId, layout.session);
+    const memLabel = layout.dense ? "Mem " : "Memory ";
+    const gitLabel = layout.dense ? "  Git " : "  Shadow-Git ";
 
     const modeColor = noColor ? undefined : config.mode === "BUILD" ? tokens.build : tokens.plan;
     const priColor = noColor ? undefined : tokens.primary;
@@ -332,15 +368,15 @@ export const Banner: React.FC<BannerProps> = React.memo(
             </Text>
           </Box>
           <Box>
-            <Text color={mutedColor}>{"Memory "}</Text>
+            <Text color={mutedColor}>{memLabel}</Text>
             <Text color={textColor}>{memVal}</Text>
             <Text color={mutedColor}>{"  MCP "}</Text>
             <Text color={textColor}>{String(mcpCount)}</Text>
-            <Text color={mutedColor}>{"  Shadow-Git "}</Text>
+            <Text color={mutedColor}>{gitLabel}</Text>
             <Text color={shadowColor}>{shadowVal}</Text>
           </Box>
           <Box>
-            <Text color={mutedColor}>{`Theme ${tokens.name} · Skills ${skillCount}`}</Text>
+            <Text color={mutedColor}>{rightRow3}</Text>
           </Box>
         </Box>
       </Box>
