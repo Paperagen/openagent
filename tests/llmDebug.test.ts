@@ -16,6 +16,7 @@ import {
   runWithDeadlineAndCancel,
 } from "../src/llm.js";
 import type { LLMResponse } from "../src/types.js";
+import { ensureDist } from "./helpers/dist.js";
 
 const tempDirs: string[] = [];
 const prevHome = process.env.OPENAGENT_HOME;
@@ -64,7 +65,7 @@ describe("llm, debug logging, timeout, cancel, and non-blocking review", () => {
   it("fails immediately when GEMINI_API_KEY is missing in headless CLI", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "oa-nokey-"));
     tempDirs.push(tmp);
-    const cliPath = path.resolve("dist/cli.js");
+    const cliPath = ensureDist().cli;
     const env: NodeJS.ProcessEnv = { ...process.env, OPENAGENT_HOME: path.join(tmp, "empty_home") };
     delete env.GEMINI_API_KEY;
     delete env.GOOGLE_API_KEY;

@@ -12,6 +12,7 @@ import { SessionStore } from "../src/sessions.js";
 import { createToolContext, executeSingleTool } from "../src/tools.js";
 import type { LLMResponse } from "../src/types.js";
 import { UndoManager } from "../src/undo.js";
+import { distIndexUrl, ensureDist } from "./helpers/dist.js";
 
 const tempDirs: string[] = [];
 const prevHome = process.env.OPENAGENT_HOME;
@@ -135,7 +136,7 @@ describe("phase 3 features: LSP, permission rules, custom agents, headless JSON,
   it("emits valid JSON error in headless --format json when API key is missing", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "oa-json-"));
     tempDirs.push(tmp);
-    const cliPath = path.resolve("dist/cli.js");
+    const cliPath = ensureDist().cli;
     const env: NodeJS.ProcessEnv = { ...process.env, OPENAGENT_HOME: path.join(tmp, "home") };
     delete env.GEMINI_API_KEY;
     delete env.GOOGLE_API_KEY;
@@ -158,18 +159,17 @@ describe("phase 3 features: LSP, permission rules, custom agents, headless JSON,
     const home = path.join(tmp, "home");
     const proj = path.join(tmp, "proj");
     fs.mkdirSync(proj, { recursive: true });
-    const repoRoot = path.resolve(".");
 
-    // Run via vitest's ts/esm or built dist? Let's write a small .mjs script importing built or ts via node --experimental-strip-types
-    // Node 26 runs TypeScript natively! Let's verify using native Node 26 TS execution on src/ files!
+    // Both launches import the built ESM bundle so the test exercises the same
+    // artifact users run, and each gets a fresh Node process (fresh memory/session state).
     const script1 = path.join(tmp, "launch1.mjs");
     const script2 = path.join(tmp, "launch2.mjs");
-    const distIndexUrl = new URL(`file:///${path.join(repoRoot, "dist", "index.js").replace(/\\/g, "/")}`).href;
+    const bundleUrl = distIndexUrl();
 
     fs.writeFileSync(
       script1,
       `
-import { OpenAgent, loadConfig } from "${distIndexUrl}";
+import { OpenAgent, loadConfig } from "${bundleUrl}";
 
 let step = 0;
 const fakeLlm = {
@@ -216,7 +216,7 @@ a.memory.approvePending("all");
       script2,
       `
 import assert from "node:assert/strict";
-import { OpenAgent, loadConfig } from "${distIndexUrl}";
+import { OpenAgent, loadConfig } from "${bundleUrl}";
 
 let seenSystem = "";
 const fakeLlm = {
