@@ -21,7 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # windows-2022 rather than windows-latest: better-sqlite3 compiles from
+        # source when no prebuild matches, and node-gyp 11 cannot detect the
+        # Visual Studio 18 install on windows-latest (it expects VS 2017-2022).
+        os: [ubuntu-latest, windows-2022, macos-latest]
         node: [22]
         include:
           - os: ubuntu-latest

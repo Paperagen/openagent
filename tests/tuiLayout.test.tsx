@@ -42,6 +42,15 @@ function isolatedHome(): string {
   return process.env.OPENAGENT_HOME;
 }
 
+// Every column in the band where the banner/status bar historically collided,
+// then a coarse sweep upward. Rendering is the expensive part of these tests,
+// so sampling past 84 columns keeps the suite fast on slow CI runners while
+// still covering each breakpoint (100, 120) and its shoulders.
+const WIDTHS: readonly number[] = [
+  ...Array.from({ length: 13 }, (_, i) => 72 + i), // 72..84
+  86, 88, 90, 92, 96, 98, 100, 102, 104, 110, 118, 120, 122, 132, 140,
+];
+
 function renderBanner(width: number, sessionId = "20261215-preview"): string[] {
   const view = render(
     <ThemeProvider theme="nord">
@@ -66,7 +75,7 @@ function renderBanner(width: number, sessionId = "20261215-preview"): string[] {
 
 describe("TUI layout regressions", () => {
   it("keeps the banner columns apart from 72 columns upward", () => {
-    for (let width = 72; width <= 140; width += 1) {
+    for (const width of WIDTHS) {
       const lines = renderBanner(width);
       for (const line of lines) {
         expect([...line].length, `banner line wider than ${width}: ${line}`).toBeLessThanOrEqual(width);
@@ -76,7 +85,7 @@ describe("TUI layout regressions", () => {
       // session id, gutter, then the memory cluster: at least two spaces of air.
       expect(modeRow!, `banner collision at ${width}`).toMatch(/·\s\S{4,}\s{2,}(Memory|Mem)\s/);
     }
-  });
+  }, 30_000);
 
   it("keeps the banner session id readable at narrow widths", () => {
     const lines = renderBanner(72, "20261215-preview");
@@ -91,7 +100,7 @@ describe("TUI layout regressions", () => {
       { tokensText: "0/128.0k (0%)", costText: "$0.0000", projectName: "oa-tui-preview-xTNvvx", approval: "full-auto" },
     ];
     for (const c of cases) {
-      for (let width = 72; width <= 140; width += 1) {
+      for (const width of WIDTHS) {
         const view = render(
           <ThemeProvider theme="nord">
             <Box flexDirection="column" width={width}>
@@ -120,7 +129,7 @@ describe("TUI layout regressions", () => {
         expect(line, `status bar ellipsized at ${width}`).not.toContain("…");
       }
     }
-  });
+  }, 60_000);
 
   it("keeps preset rows inside their columns", async () => {
     isolatedHome();
